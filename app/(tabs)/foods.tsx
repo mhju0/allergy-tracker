@@ -3,25 +3,29 @@ import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useBaby, useFoodsWithStatus, type FoodWithStatus } from '../src/data/queries';
-import { useStartTrialFlow } from '../src/data/useStartTrialFlow';
-import { foodLabel } from '../src/i18n';
-import { type FoodStatus } from '../src/domain/status';
-import { projectFoodCatalogue, type CatalogueDetail } from '../src/foodCatalogue';
-import { StatusChip } from '../src/ui/StatusChip';
-import { press } from '../src/ui/pressable';
-import { FoodGlyph } from '../src/ui/FoodGlyph';
-import { BottomNav } from '../src/ui/BottomNav';
-import { Icon } from '../src/ui/Icon';
-import { ScreenHeader } from '../src/ui/ScreenHeader';
-import { SectionHeaderRow } from '../src/ui/SectionHeaderRow';
-import { colors, layout, radii, spacing, typeStyles } from '../src/ui/tokens';
-import { useFreshNow } from '../src/ui/useFreshNow';
-import { Text } from '../src/ui/Text';
+import { useBaby, useFoodsWithStatus, type FoodWithStatus } from '../../src/data/queries';
+import { useStartTrialFlow } from '../../src/data/useStartTrialFlow';
+import { foodLabel } from '../../src/i18n';
+import { type FoodStatus } from '../../src/domain/status';
+import { projectFoodCatalogue, type CatalogueDetail } from '../../src/foodCatalogue';
+import { StatusChip } from '../../src/ui/StatusChip';
+import { press } from '../../src/ui/pressable';
+import { FoodGlyph } from '../../src/ui/FoodGlyph';
+import { Icon } from '../../src/ui/Icon';
+import { ScreenHeader } from '../../src/ui/ScreenHeader';
+import { SectionHeaderRow } from '../../src/ui/SectionHeaderRow';
+import { colors, layout, radii, spacing, typeStyles } from '../../src/ui/tokens';
+import { useFreshNow } from '../../src/ui/useFreshNow';
+import { useVisitKey } from '../../src/ui/useVisitKey';
+import { Text } from '../../src/ui/Text';
 
 const FILTERS = ['testing', 'reacted', 'safe', 'untried'] as const;
 
 export default function Foods() {
+  return <FoodsScreen key={useVisitKey()} />;
+}
+
+function FoodsScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { focus, pick } = useLocalSearchParams<{ focus?: string; pick?: string }>();
@@ -144,13 +148,12 @@ export default function Foods() {
             hideHighRisk={row.hideHighRisk}
             hint={pick === '1' && row.item.status !== 'testing' ? t('foods.pickHint', { days: windowDays }) : undefined}
             onPress={pick === '1' && row.item.status !== 'testing'
-              ? () => startFlow(row.item.food, () => router.dismissAll())
+              ? () => startFlow(row.item.food, () => router.navigate('/'))
               : () => router.push({ pathname: '/food/[id]', params: { id: row.item.food.id, from: 'foods' } })}
           />
         )}
         ListEmptyComponent={<Text style={{ color: colors.inkSecondary, fontSize: 14, textAlign: 'center', paddingVertical: 28 }}>{query.trim() ? t('foods.emptySearch') : t('foods.empty')}</Text>}
       />
-      <BottomNav active="foods" />
     </View>
   );
 }

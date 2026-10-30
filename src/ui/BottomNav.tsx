@@ -1,29 +1,42 @@
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import { Icon, type IconName } from './Icon';
 import { press } from './pressable';
 import { colors, layout, radii, shadows, spacing } from './tokens';
 import { Text } from './Text';
+import { useReduceMotion } from './useReduceMotion';
 
-type Tab = 'today' | 'foods' | 'history';
-
-const ITEMS: { key: Tab; labelKey: string; icon: IconName; route: '/' | '/foods' | '/calendar' }[] = [
-  { key: 'today', labelKey: 'nav.today', icon: 'home', route: '/' },
-  { key: 'foods', labelKey: 'nav.foods', icon: 'foods', route: '/foods' },
-  { key: 'history', labelKey: 'nav.history', icon: 'calendar', route: '/calendar' },
+const ITEMS: { route: string; labelKey: string; icon: IconName }[] = [
+  { route: 'index', labelKey: 'nav.today', icon: 'home' },
+  { route: 'foods', labelKey: 'nav.foods', icon: 'foods' },
+  { route: 'calendar', labelKey: 'nav.history', icon: 'calendar' },
 ];
 
-export function BottomNav({ active }: { active: Tab }) {
+export function BottomNav({ state, navigation, insets }: BottomTabBarProps) {
   const { t } = useTranslation();
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
+  const activeRoute = state.routes[state.index]?.name;
+  const activeIndex = Math.max(0, ITEMS.findIndex((item) => item.route === activeRoute));
+  const [tabWidth, setTabWidth] = useState(0);
+  const offset = useSharedValue(0);
+
+  useEffect(() => {
+    const target = activeIndex * tabWidth;
+    offset.value = reduceMotion || tabWidth === 0
+      ? target
+      : withTiming(target, { duration: 260, easing: Easing.out(Easing.cubic) });
+  }, [activeIndex, tabWidth, reduceMotion, offset]);
+
+  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
 
   return (
     <View style={{ backgroundColor: colors.paper, paddingHorizontal: layout.screenInset, paddingTop: spacing.xs, paddingBottom: Math.max(insets.bottom, spacing.sm) }}>
       <View
         accessibilityRole="tablist"
+        onLayout={(e) => setTabWidth((e.nativeEvent.layout.width - 2 - spacing.xs * 2) / ITEMS.length)}
         style={{
           minHeight: layout.navHeight,
           flexDirection: 'row',
@@ -35,17 +48,37 @@ export function BottomNav({ active }: { active: Tab }) {
           ...shadows.nav,
         }}
       >
-        {ITEMS.map((item) => {
-          const selected = item.key === active;
+        {tabWidth > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={[{
+              position: 'absolute',
+              top: spacing.xs,
+              bottom: spacing.xs,
+              left: spacing.xs,
+              width: tabWidth,
+              borderRadius: radii.md,
+              backgroundColor: colors.accentTint,
+            }, pillStyle]}
+          />
+        )}
+        {ITEMS.map((item, index) => {
+          const selected = index === activeIndex;
           const label = t(item.labelKey);
           return (
             <Pressable
-              key={item.key}
+              key={item.route}
               accessibilityRole="tab"
               accessibilityLabel={label}
               accessibilityState={{ selected }}
               disabled={selected}
-              onPress={() => router.replace(item.route)}
+              onPress={() => {
+                const route = state.routes.find((r) => r.name === item.route);
+                if (!route) return;
+                const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                // Empty params so a tab press clears a filter or picker opened from Home.
+                if (!event.defaultPrevented) navigation.navigate(item.route, {});
+              }}
               style={press({
                 flex: 1,
                 minHeight: 58,
@@ -53,7 +86,6 @@ export function BottomNav({ active }: { active: Tab }) {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: spacing.xxs,
-                backgroundColor: selected ? colors.accentTint : 'transparent',
               })}
             >
               <Icon name={item.icon} size={21} color={selected ? colors.accent : colors.muted} strokeWidth={2.1} />

@@ -2,25 +2,24 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useBaby, useFoodsWithStatus } from '../src/data/queries';
-import { updateBabySettings } from '../src/data/mutations';
-import { foodLabel } from '../src/i18n';
-import { autoclosedBy, type FoodStatus } from '../src/domain/status';
-import { describeHome } from '../src/domain/homeState';
-import { DayLedger } from '../src/ui/DayLedger';
-import { Button } from '../src/ui/Button';
-import { CheckinPill } from '../src/ui/CheckinPill';
-import { MarkSafeButton } from '../src/ui/MarkSafeButton';
-import { BottomNav } from '../src/ui/BottomNav';
-import { HeaderButton, ScreenHeader } from '../src/ui/ScreenHeader';
-import { SectionHeaderRow } from '../src/ui/SectionHeaderRow';
-import { WarmCard } from '../src/ui/WarmCard';
-import { Icon } from '../src/ui/Icon';
-import { press } from '../src/ui/pressable';
-import { colors, layout, radii, spacing, typeStyles } from '../src/ui/tokens';
-import { useFreshNow } from '../src/ui/useFreshNow';
-import { Text } from '../src/ui/Text';
-import { showAlert } from '../src/ui/alert';
+import { useBaby, useFoodsWithStatus } from '../../src/data/queries';
+import { updateBabySettings } from '../../src/data/mutations';
+import { foodLabel } from '../../src/i18n';
+import { autoclosedBy, type FoodStatus } from '../../src/domain/status';
+import { describeHome } from '../../src/domain/homeState';
+import { DayLedger } from '../../src/ui/DayLedger';
+import { Button } from '../../src/ui/Button';
+import { CheckinPill } from '../../src/ui/CheckinPill';
+import { MarkSafeButton } from '../../src/ui/MarkSafeButton';
+import { HeaderButton, ScreenHeader } from '../../src/ui/ScreenHeader';
+import { SectionHeaderRow } from '../../src/ui/SectionHeaderRow';
+import { WarmCard } from '../../src/ui/WarmCard';
+import { Icon } from '../../src/ui/Icon';
+import { press } from '../../src/ui/pressable';
+import { colors, layout, radii, spacing, typeStyles } from '../../src/ui/tokens';
+import { useFreshNow } from '../../src/ui/useFreshNow';
+import { Text } from '../../src/ui/Text';
+import { showAlert } from '../../src/ui/alert';
 
 export default function Home() {
   const baby = useBaby();
@@ -139,11 +138,11 @@ function Dashboard({ babyName }: { babyName: string | null }) {
                 icon={<Icon name="file" size={19} color={colors.red} />}
                 onPress={() => router.push({ pathname: '/food/[id]', params: { id: state.food.id, from: 'home' } })}
               />
-              <Button label={t('home.tryNewFood')} variant="secondary" icon={<Icon name="plus" size={19} />} onPress={() => router.push({ pathname: '/foods', params: { pick: '1' } })} />
+              <Button label={t('home.tryNewFood')} variant="secondary" icon={<Icon name="plus" size={19} />} onPress={() => router.navigate({ pathname: '/foods', params: { pick: '1' } })} />
             </>
           )}
           {(state.kind === 'safe' || state.kind === 'empty') && (
-            <Button label={t('home.tryNewFood')} icon={<Icon name="plus" size={20} color={colors.onAccent} />} onPress={() => router.push({ pathname: '/foods', params: { pick: '1' } })} />
+            <Button label={t('home.tryNewFood')} icon={<Icon name="plus" size={20} color={colors.onAccent} />} onPress={() => router.navigate({ pathname: '/foods', params: { pick: '1' } })} />
           )}
         </View>
 
@@ -173,7 +172,7 @@ function Dashboard({ babyName }: { babyName: string | null }) {
               accessibilityRole="button"
               accessibilityLabel={`${t(`status.${status}`)} ${counts[status]}`}
               disabled={counts[status] === 0}
-              onPress={() => router.push({ pathname: '/foods', params: { focus: status } })}
+              onPress={() => router.navigate({ pathname: '/foods', params: { focus: status } })}
               style={press({
                 flex: 1,
                 minHeight: 78,
@@ -190,7 +189,6 @@ function Dashboard({ babyName }: { babyName: string | null }) {
           ))}
         </View>
       </ScrollView>
-      <BottomNav active="today" />
     </View>
   );
 }

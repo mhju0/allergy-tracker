@@ -3,20 +3,20 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFoodsWithStatus } from '../src/data/queries';
-import { dayMark, monthMatrix } from '../src/domain/calendar';
-import { isSameLocalDay } from '../src/observation';
-import { buildRecords, reactionSummary, type RecordKind } from '../src/domain/records';
-import { foodLabel } from '../src/i18n';
-import { BottomNav } from '../src/ui/BottomNav';
-import { Icon } from '../src/ui/Icon';
-import { ScreenHeader } from '../src/ui/ScreenHeader';
-import { SectionHeaderRow } from '../src/ui/SectionHeaderRow';
-import { WarmCard } from '../src/ui/WarmCard';
-import { press } from '../src/ui/pressable';
-import { colors, layout, radii, spacing, typeStyles } from '../src/ui/tokens';
-import { useFreshNow } from '../src/ui/useFreshNow';
-import { Text } from '../src/ui/Text';
+import { useFoodsWithStatus } from '../../src/data/queries';
+import { dayMark, monthMatrix } from '../../src/domain/calendar';
+import { isSameLocalDay } from '../../src/observation';
+import { buildRecords, reactionSummary, type RecordKind } from '../../src/domain/records';
+import { foodLabel } from '../../src/i18n';
+import { Icon } from '../../src/ui/Icon';
+import { ScreenHeader } from '../../src/ui/ScreenHeader';
+import { SectionHeaderRow } from '../../src/ui/SectionHeaderRow';
+import { WarmCard } from '../../src/ui/WarmCard';
+import { press } from '../../src/ui/pressable';
+import { colors, layout, radii, spacing, typeStyles } from '../../src/ui/tokens';
+import { useFreshNow } from '../../src/ui/useFreshNow';
+import { useVisitKey } from '../../src/ui/useVisitKey';
+import { Text } from '../../src/ui/Text';
 
 const weekdayKeys = ['w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6'] as const;
 const TINT_BG = { amber: colors.amberTint, green: colors.greenTint, red: colors.redTint, none: 'transparent' } as const;
@@ -36,6 +36,10 @@ const KIND_LABEL: Record<RecordKind, string> = {
 };
 
 export default function Calendar() {
+  return <CalendarScreen key={useVisitKey()} />;
+}
+
+function CalendarScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -183,7 +187,6 @@ export default function Calendar() {
           </WarmCard>
         )}
       </ScrollView>
-      <BottomNav active="history" />
     </View>
   );
 }

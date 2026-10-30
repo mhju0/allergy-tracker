@@ -330,6 +330,18 @@ All four came out of a grilling session and are recorded in `.superpowers/sdd/pr
 - Known gap: a notification-tap alert raised while a sheet that has no host is open would sit behind it; every sheet has one today.
 - The day-tile label lost its 0.6 letter-spacing, which widened the gap in "1일".
 
+### D-56 · Tabs switch in place with a sliding highlight — `ACTIVE`
+- **2026-10-30, owner:** switching tabs slid the whole screen, tab bar included, in from the right: each tab screen drew its own `BottomNav` and the bar called `router.replace` on the root stack. The owner compared five options in an HTML mock and chose "highlight slides, content cross-fades".
+- 오늘, 재료 and 기록 live in `app/(tabs)` under expo-router `Tabs`, with `BottomNav` as the shared tab bar. The selected highlight slides to the new tab (260 ms) and the content cross-fades (150 ms, the navigator's `fade`). Reduce Motion (followed live, `src/ui/useReduceMotion`) switches both off. The welcome card still has no tab bar.
+- Tab screens stay mounted, so 재료 and 기록 remount their body on every visit (`src/ui/useVisitKey`): a Home tile's filter always applies, search text and the calendar's month and day start fresh, as before. A tab press replaces the tab's params with `{}`.
+- Starting a food from the picker or from a food's page returns to 오늘, where the new Trial shows. Before, the food page returned to whichever tab was the stack root.
+- Android back on 재료 or 기록 now goes to 오늘 (the navigator's `firstRoute`), and the iOS back swipe from a Home-opened 재료 is gone: tabs are siblings, not pushed pages.
+
+### D-57 · Motion is allowed where it helps — `ACTIVE`
+- **2026-10-30, owner:** lifts Part III's decorative-motion prohibition. It came from `design-audit/plan.md` §3 (a design-pass plan, 2026-09) and limited the app to three animations.
+- Animation is now a normal design choice, reviewed like any other UI change: show a mock first, and every animation turns off or simplifies under Reduce Motion.
+- The no-animation-library rule in Part III is unchanged; `react-native-reanimated` is already installed.
+
 ---
 
 ## Part III — standing prohibitions
@@ -350,7 +362,7 @@ Not dated decisions so much as fences. Sources: `docs/design-spec.md` §11, `des
 | Early-safe exit / cancel button on Home / multi-tap check-ins / DB-level trial index | `ABANDONED` | D-27 |
 | Change the current autoclose rule without a new product decision | `ACTIVE` prohibition | D-35 superseded the earlier copy-only rationale: an elapsed Trial closes safe with eligible Observation coverage, otherwise cancelled |
 | Edit / delete of records | `DEFERRED` | A real product question with data-model consequences — raise with the owner, do not fold into a design pass |
-| Decorative motion | `ACTIVE` prohibition | Three behaviours only, all informational: press, ledger fill, safe confirmation |
+| Decorative motion | `ACTIVE` prohibition — Superseded by D-57 | Three behaviours only, all informational: press, ledger fill, safe confirmation |
 | Re-add bilingual support | `ABANDONED` | D-14 |
 | Add a dependency without explicit justification | `ACTIVE` prohibition | `design-audit/plan.md` §3; no icon, chart or animation library |
 | Rename the Korean UI vocabulary for a visual direction | `ACTIVE` prohibition | D-30 |
