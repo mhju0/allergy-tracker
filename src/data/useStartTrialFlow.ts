@@ -10,8 +10,8 @@ import { showAlert } from '../ui/alert';
 // then startTrial; on the one-active-trial conflict, offer cancel-and-start.
 // A food with a recorded reaction asks for confirmation first, whether it was
 // started from its detail page or picked from the Foods picker.
-// onStarted fires only when a trial actually began (used by the picker to
-// bounce back to home; the detail page just stays put).
+// onStarted fires only when a trial actually began; the picker and the detail
+// page use it to return to 오늘, where the new Trial shows.
 export function useStartTrialFlow(foods: FoodWithStatus[], windowDays: number) {
   const { t } = useTranslation();
   const starting = useRef(false);

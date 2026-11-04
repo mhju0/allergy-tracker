@@ -76,7 +76,11 @@ export default function FoodDetail() {
   const prepKey = [`foodPrep.food.${food.id}`, family ? `foodPrep.family.${family}` : null]
     .find((key): key is string => key !== null && i18n.exists(key));
 
-  const onStart = () => startFlow(food, () => router.dismissAll());
+  // The new Trial shows on 오늘, whichever tab opened this page.
+  const onStart = () => startFlow(food, () => {
+    router.dismissAll();
+    router.navigate('/');
+  });
 
   return (
     <ScrollView
