@@ -69,8 +69,8 @@ export function deriveHomeState<F>(foods: HomeFood<F>[], now: Date): HomeState<F
 type ReactionLike = { occurredAt: Date; severity: string; symptoms: string[] };
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
 
-function latestReaction(reactions: ReactionLike[]): ReactionLike | undefined {
-  let latest: ReactionLike | undefined;
+export function latestReaction<R extends ReactionLike>(reactions: R[]): R | undefined {
+  let latest: R | undefined;
   for (const reaction of reactions) {
     if (!latest || reaction.occurredAt.getTime() > latest.occurredAt.getTime()) latest = reaction;
   }

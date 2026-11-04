@@ -7,7 +7,7 @@ import { cancelTrial } from '../../src/trialLifecycle/sqlite';
 import { useStartTrialFlow } from '../../src/data/useStartTrialFlow';
 import { foodLabel } from '../../src/i18n';
 import { isWindowElapsed } from '../../src/domain/status';
-import { trialDay } from '../../src/domain/homeState';
+import { latestReaction as pickLatestReaction, trialDay } from '../../src/domain/homeState';
 import { buildRecords, reactionSummary, type RecordKind } from '../../src/domain/records';
 import { familyOf } from '../../src/db/families';
 import { Button } from '../../src/ui/Button';
@@ -54,7 +54,7 @@ export default function FoodDetail() {
 
   const { food, latest, status } = entry;
   const activeHere = latest && latest.outcome === null ? latest : undefined;
-  const latestReaction = latest?.reactions[0];
+  const latestReaction = latest ? pickLatestReaction(latest.reactions) : undefined;
   const testingDay = latest && status === 'testing' ? trialDay(latest, now) : 0;
   const subline = status === 'reacted' && latestReaction
     ? reactionSummary(latestReaction, t)
