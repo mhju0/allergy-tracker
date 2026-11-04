@@ -34,4 +34,9 @@ describe('keepKoreanLinesTogether', () => {
   test('ignores trailing whitespace when finding the last word', () => {
     expect(keepKoreanLinesTogether('다시 시도해 주세요. ')).toBe(`다시 시도해${NBSP}주세요. `);
   });
+
+  test('keeps every paragraph\'s last word off a line of its own', () => {
+    expect(keepKoreanLinesTogether('기록은 이 기기에만 저장돼요.\n진단을 대신하지 않아요.'))
+      .toBe(`기록은 이 기기에만${NBSP}저장돼요.\n진단을 대신하지${NBSP}않아요.`);
+  });
 });
