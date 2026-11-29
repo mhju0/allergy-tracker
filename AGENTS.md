@@ -2,6 +2,9 @@
 Expo/React Native iOS app: baby food-allergy tracker, one food at a time, traffic-light statuses.
 Korean-only and on-device: no backend, accounts, or sync.
 
+Execution: CLOUD-OK
+UI checks in the cloud: headless Playwright against a dev server inside the VM, or the PR preview URL; never the owner's Chrome.
+
 ## Layout
 - `app/`: expo-router screens. `src/`: `domain` (status), `trialLifecycle`, `observation`, `db` (drizzle schema), `foodCatalogue`, `i18n`, `services`, `ui`.
 - `plugins/`: Expo config plugins (signing, scene lifecycle). `drizzle/`: generated migrations. `tests/`: jest.
