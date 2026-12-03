@@ -4,6 +4,11 @@ A Korean-language iPhone app for recording foods introduced during weaning and o
 
 [App Store](https://apps.apple.com/kr/app/id6827961276) · [Support](https://mhju0.github.io/allergy-tracker/support/) · [Privacy](https://mhju0.github.io/allergy-tracker/privacy/)
 
+<p>
+<img src="docs/screenshots/store-home-20261203.webp" width="300" alt="Home screen of the app (Korean), from the App Store images">
+<img src="docs/screenshots/store-reaction-20261203.webp" width="300" alt="Logging a reaction to a food (Korean), from the App Store images">
+</p>
+
 This is a tracking aid, not medical advice. Consult a healthcare professional about allergies.
 
 ## Engineering
