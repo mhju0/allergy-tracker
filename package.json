@@ -3,7 +3,7 @@
   "main": "expo-router/entry",
   "version": "3.0.0",
   "license": "UNLICENSED",
-  "description": "Baby food-allergy tracker — one food at a time, traffic-light statuses. Native iOS, 100% on-device.",
+  "description": "A Korean-language iPhone app for introducing baby foods and recording reactions, with local storage.",
   "repository": "github.com/mhju0/allergy-tracker",
   "dependencies": {
     "@react-native-community/datetimepicker": "9.1.0",
