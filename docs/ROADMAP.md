@@ -1,7 +1,7 @@
 # Roadmap — Allergy Tracker
 
-**As of 2026-10-28.** The 2026-09-05 cleanup has landed on `main` and App Store submission
-of 3.0.0 is in progress. Current source/tests and Git take precedence over historical
+**As of 2026-12-03.** Version 3.0.0 has been on the App Store since 2026-11-04. The
+2026-09-05 cleanup has landed on `main`. Current source/tests and Git take precedence over historical
 handoff claims (DECISIONS D-42).
 
 Evidence: `[Verified]` read this session · `[Inferred]` reasoned · `[Conversation]` only source is
@@ -11,10 +11,9 @@ prior conversation history / local agent notes.
 
 ## NOW — in flight
 
-**App Store submission of 3.0.0** on branch `feat/app-store-readiness`: release config and
+**Done: App Store release of 3.0.0** (live since 2026-11-04). The work on branch `feat/app-store-readiness` covered release config and
 EAS build profile, emergency guidance and wording changes, feeding cautions, privacy policy link,
-and the public privacy/support pages in `site/`. See DECISIONS D-47–D-50. The owner's remaining
-steps (EAS build, App Store Connect, TestFlight check, submission) are in
+and the public privacy/support pages in `site/`. See DECISIONS D-47–D-50. The release steps are recorded in
 [APP_STORE.md](APP_STORE.md). `[Verified]`
 
 The 2026-09-05 cleanup audit landed on `main` via [PR #14](https://github.com/mhju0/allergy-tracker/pull/14)
