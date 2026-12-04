@@ -1,59 +1,39 @@
 # Allergy Tracker
+Expo/React Native iOS app: baby food-allergy tracker, one food at a time, traffic-light statuses.
+Korean-only and on-device: no backend, accounts, or sync.
 
-Evidence order: source/tests → Git state/history → `docs/DECISIONS.md` →
-`docs/ROADMAP.md` → `.memory/` and historical agent material.
-Do not migrate Claude configuration without an explicit request.
+Execution: CLOUD-OK
+UI checks in the cloud: headless Playwright against a dev server inside the VM, or the PR preview URL; never the owner's Chrome.
 
-Memory:
+## Layout
+- `app/`: expo-router screens. `src/`: `domain` (status), `trialLifecycle`, `observation`, `db` (drizzle schema), `foodCatalogue`, `i18n`, `services`, `ui`.
+- `plugins/`: Expo config plugins (signing, scene lifecycle). `drizzle/`: generated migrations. `tests/`: jest.
+- `ios/` and `android/` are generated and gitignored. Durable native changes go in `app.json` or `plugins/`.
 
-- At session start, read `.memory/README.md` (private, git-ignored).
-- Before ending a session that changed something or left work unfinished,
-  update `.memory/handoff.md`.
-- Product and engineering decisions go in `docs/DECISIONS.md` (roadmap changes
-  in `docs/ROADMAP.md`); the owner's preferences about agent work go in
-  `.memory/decisions.md`.
+## Commands (CI uses Node 22)
+- `npm ci`; `npm start` (Metro); `npm run ios` (needs Xcode and CocoaPods); no lint script.
+- `npm run verify` (typecheck, dependency fixtures, tests); `npm run verify:bundle` (iOS/Android JS bundles, no native compile).
+- Schema: edit `src/db/schema.ts`, run `npx drizzle-kit generate`, commit `drizzle/`. Never hand-edit migration SQL.
 
-Commands (CI uses Node 22):
+## Verify
+- `scripts/check.sh` (full) and `scripts/check.sh --fast` (no bundle export); ends with `GATE: PASS`. CI runs `--part check`.
+- Done means GATE: PASS; paste the last lines.
+- Xcode builds/tests and simulator boots via `~/.agents/bin/heavy xcode -- <cmd>`; one simulator at a time; never the user's own simulators.
 
-```sh
-npm ci                 # install locked dependencies
-npm start              # Metro development server
-npm run ios            # native iOS build/run; requires Xcode and CocoaPods
-npm run verify         # typecheck and tests
-npm run verify:bundle  # production iOS/Android JavaScript bundles
-```
-
-There is no lint script. Bundle verification does not compile the native app.
-
-- The product is Korean-only and on-device: no backend, accounts, or sync.
-  UI copy uses i18next; dates use `ko-KR`.
-- Food status is derived in `src/domain/status.ts`, never persisted. Trial
-  transitions go through `src/trialLifecycle`; Observation rules and writes
-  go through `src/observation`. The `checkin` table stores Observations;
-  a check-in is the interaction that records one.
-- Only one Trial may be active. Elapsed time alone does not end it. Starting
-  the next Trial auto-closes an elapsed Trial as safe only when at least one
-  eligible day has an Observation, otherwise cancelled. Cancelled Trials are
-  skipped when deriving status, preserving any earlier status. Explicit safe
-  confirmation requires an elapsed window. The UI defaults to three days; honor persisted
-  `windowDays` when interpreting records.
-- `ios/` and `android/` are generated and gitignored. Durable native changes
-  belong in `app.json` or `plugins/`, including the local-notification signing
-  plugin.
-- Change `src/db/schema.ts`, then run `npx drizzle-kit generate` and include
-  the generated `drizzle/` files. Do not hand-edit generated migration SQL.
-- Preserve catalogue IDs, historical `foodName.*` translations, and legacy
-  `is_custom` rows during upgrades. Existing device history depends on them.
+## Gotchas
+- Food status is derived in `src/domain/status.ts`, never persisted. Trials go through `src/trialLifecycle`, Observations through `src/observation` (`checkin` table).
+- Only one Trial may be active; elapsed time alone does not end it. Full rules in `docs/agent-notes.md`.
+- Preserve catalogue IDs, historical `foodName.*` translations, and legacy `is_custom` rows. Device history depends on them.
 - Preserve the local Postgres `mammacare_db` as retained historical data.
-- Screens use `src/ui/useFreshNow` for time-aware state and `src/foodCatalogue`
-  for catalogue filtering and grouping instead of rebuilding those rules.
-- Text goes through `src/ui/Text` and alerts through `showAlert` in
-  `src/ui/alert`, so Korean copy wraps between words.
-- Colors only from `src/ui/tokens.ts`; a status color always comes with its
-  icon and label.
-- Done means `scripts/check.sh` prints GATE: PASS; paste the last lines.
+- Use `src/ui/useFreshNow` for time-aware state and `src/foodCatalogue` for filtering/grouping.
+- Text through `src/ui/Text`, alerts through `showAlert` in `src/ui/alert` (Korean word wrapping). UI copy uses i18next; dates use `ko-KR`.
+- Colors only from `src/ui/tokens.ts`; a status color always comes with its icon and label.
 - Add a dependency only with a stated reason in the PR.
 - Escalate to the owner before deciding: schema or migrations, Trial and status logic, deletion paths, UX decisions.
-- v1 (MammaCare: Capacitor + FastAPI + Postgres) is dead, archived at tag
-  `archive/v1-capacitor`. Don't resurrect anything from it (`docs/design-spec.md` §11).
-- `.superpowers/` is local-only history (build plan, rebuild reports). Never commit it.
+- v1 (MammaCare: Capacitor + FastAPI + Postgres) is dead, tagged `archive/v1-capacitor`. Don't resurrect it (`docs/design-spec.md` §11).
+- `.superpowers/` is local-only history. Never commit it.
+
+## Docs
+- Evidence order: source/tests, Git history, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `.memory/`.
+- `.memory/README.md` (private, git-ignored): read at session start; update `.memory/handoff.md` before ending. More in `docs/agent-notes.md`.
+- Also: `CONTEXT.md` (domain glossary), `docs/design-spec.md`, `README.md`.
