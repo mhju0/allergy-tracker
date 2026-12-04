@@ -22,7 +22,8 @@ const roundTrip = getStateFromPath(getPathFromState(state, screens), screens);
 assert.deepEqual(roundTrip.routes[0].params, { id: 'egg', note: '두드러기', filter: 'safe,reacted' });
 assert.equal(getStateFromPath('/food/egg?note=%zz', screens).routes[0].params.note, '%zz');
 
-const { getAssetSize } = require(path.join(path.dirname(require.resolve('metro/package.json')), 'src/Assets.js'));
+const metroRoot = path.dirname(require.resolve('metro/package.json'));
+const { getAssetSize } = require(path.join(metroRoot, 'src/Assets.js'));
 const icon = fs.readFileSync(path.join(__dirname, '../assets/images/icon.png'));
 const asset = getAssetSize('png', icon, 'icon.png');
 assert.ok(asset.width > 0 && asset.height > 0);
@@ -54,7 +55,7 @@ assert.equal(commandSchema.safeParse({ command: 'unknown' }).success, false);
 assert.equal(commandSchema.safeParse({ command: 'inspect', limit: 'three' }).success, false);
 assert.equal(commandSchema.safeParse({ command: 'inspect', extra: true }).success, false);
 
-// Every Expo tooling caller of glob must resolve a version with the abort fix.
+// Every Expo tooling caller of glob must resolve a patched version.
 const globParents = [
   require.resolve('@expo/config-plugins/package.json'),
   require.resolve('@expo/config/package.json', { paths: [expoRoot] }),
@@ -65,14 +66,14 @@ const globParents = [
 for (const parent of globParents) {
   const globPackage = require.resolve('glob/package.json', { paths: [path.dirname(parent)] });
   const [major, minor, patch] = require(globPackage).version.split('.').map(Number);
-  assert.ok(major > 14 || (major === 14 && (minor > 0 || patch >= 2)), `${parent} resolves glob ${major}.${minor}.${patch}`);
+  assert.ok(major > 14 || (major === 14 && (minor > 0 || patch >= 7)), `${parent} resolves glob ${major}.${minor}.${patch}`);
 }
 
-// Expo fingerprint matches ignore paths with minimatch; it must have the globparts fix.
+// Expo fingerprint matches ignore paths with minimatch.
 const fingerprintRoot = path.dirname(globParents[2]);
 const minimatchVersion = require(require.resolve('minimatch/package.json', { paths: [fingerprintRoot] })).version;
 const [mmMajor, mmMinor, mmPatch] = minimatchVersion.split('.').map(Number);
-assert.ok(mmMajor > 11 || (mmMajor === 11 && (mmMinor > 0 || mmPatch >= 1)), `@expo/fingerprint resolves minimatch ${minimatchVersion}`);
+assert.ok(mmMajor > 11 || (mmMajor === 11 && (mmMinor > 0 || mmPatch >= 10)), `@expo/fingerprint resolves minimatch ${minimatchVersion}`);
 const { isIgnoredPath, buildPathMatchObjects, buildDirMatchObjects } = require(path.join(fingerprintRoot, 'build/utils/Path.js'));
 const { DEFAULT_IGNORE_PATHS } = require(path.join(fingerprintRoot, 'build/Options.js'));
 const ignorePaths = [...DEFAULT_IGNORE_PATHS, '!ios/Pods/Keep/**'];
@@ -84,6 +85,15 @@ assert.equal(isIgnoredPath('src/.hidden/.DS_Store', DEFAULT_IGNORE_PATHS), true)
 assert.equal(isIgnoredPath('plugins/withNotifications.js', DEFAULT_IGNORE_PATHS), false);
 assert.equal(isIgnoredPath('ios/Pods/Keep/a.h', ignorePaths), false);
 assert.ok(buildDirMatchObjects(buildPathMatchObjects(ignorePaths)).some((matcher) => matcher.match('ios/build')));
+
+const expoMetroRoot = path.dirname(require.resolve('@expo/metro/package.json', { paths: [expoRoot] }));
+for (const parent of [metroRoot, expoMetroRoot]) {
+  const minifier = require.resolve('metro-minify-terser', { paths: [parent] });
+  const terserPackage = require.resolve('terser/package.json', { paths: [path.dirname(minifier)] });
+  const version = require(terserPackage).version;
+  const [major, minor, patch] = version.split('.').map(Number);
+  assert.ok(major > 5 || (major === 5 && (minor > 51 || (minor === 51 && patch >= 4))), `${minifier} resolves terser ${version}`);
+}
 
 const globFixture = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'glob-compat-'));
 for (const dir of ['ios/AuditApp', 'ios/Pods']) {
@@ -97,5 +107,5 @@ const { anyMatchAsync } = require(path.join(cliRoot, 'build/src/utils/glob.js'))
 anyMatchAsync('ios/**/Info.plist', { cwd: globFixture, ignore: ['**/Pods/**'] }).then((matches) => {
   assert.deepEqual(matches, [path.normalize('ios/AuditApp/Info.plist')]);
   fs.rmSync(globFixture, { recursive: true, force: true });
-  console.log('Dependency compatibility passed: routing, image assets, Expo plugin schemas, glob and minimatch callers.');
+  console.log('Dependency compatibility passed: routing, image assets, Expo plugin schemas, glob, minimatch and terser callers.');
 });
