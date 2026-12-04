@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useTranslation } from 'react-i18next';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing, ReduceMotion } from 'react-native-reanimated';
 import { Icon, type IconName } from './Icon';
 import { press } from './pressable';
 import { colors, layout, radii, shadows, spacing } from './tokens';
@@ -27,7 +27,12 @@ export function BottomNav({ state, navigation, insets }: BottomTabBarProps) {
     const target = activeIndex * tabWidth;
     offset.value = reduceMotion || tabWidth === 0
       ? target
-      : withTiming(target, { duration: 260, easing: Easing.out(Easing.cubic) });
+      : withTiming(target, {
+          duration: 260,
+          easing: Easing.out(Easing.cubic),
+          // The live preference above already controls whether to animate.
+          reduceMotion: ReduceMotion.Never,
+        });
   }, [activeIndex, tabWidth, reduceMotion, offset]);
 
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));

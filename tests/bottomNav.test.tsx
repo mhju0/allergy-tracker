@@ -1,10 +1,17 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type { BottomTabBarProps } from 'expo-router/tabs';
+import { ReduceMotion, withTiming } from 'react-native-reanimated';
 import { BottomNav } from '../src/ui/BottomNav';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/lib/module/mock'));
-jest.mock('react-native-reanimated', () => jest.requireActual('react-native-reanimated/mock'));
+jest.mock('react-native-reanimated', () => {
+  const mock = jest.requireActual('react-native-reanimated/mock');
+  return { ...mock, withTiming: jest.fn(mock.withTiming) };
+});
+jest.mock('../src/ui/useReduceMotion', () => ({ useReduceMotion: () => mockReduceMotion }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+
+let mockReduceMotion = false;
 
 const routes = ['index', 'foods', 'calendar'].map((name) => ({ key: `${name}-key`, name }));
 
@@ -21,7 +28,7 @@ function render(index: number, defaultPrevented = false) {
   let view!: ReactTestRenderer;
   act(() => { view = create(<BottomNav {...props} />); });
   const tabs = view.root.findAll((node) => node.props.accessibilityRole === 'tab' && typeof node.props.onPress === 'function', { deep: false });
-  return { view, tabs, navigation };
+  return { view, tabs, navigation, props };
 }
 
 test('marks the focused tab selected and disables it', () => {
@@ -42,4 +49,20 @@ test('a prevented tabPress does not navigate', () => {
   const { tabs, navigation } = render(0, true);
   act(() => tabs[2].props.onPress());
   expect(navigation.navigate).not.toHaveBeenCalled();
+});
+
+test('the highlight resumes animating when Reduce Motion is turned off', () => {
+  mockReduceMotion = true;
+  jest.mocked(withTiming).mockClear();
+  const { view, props } = render(1);
+  const tabList = view.root.findAll((node) => node.props.accessibilityRole === 'tablist')[0];
+  act(() => tabList.props.onLayout({ nativeEvent: { layout: { width: 320 } } }));
+  expect(withTiming).not.toHaveBeenCalled();
+
+  mockReduceMotion = false;
+  act(() => view.update(<BottomNav {...props} />));
+  expect(withTiming).toHaveBeenCalledWith(expect.any(Number), expect.objectContaining({
+    reduceMotion: ReduceMotion.Never,
+  }));
+  act(() => view.unmount());
 });
