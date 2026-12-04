@@ -1,8 +1,14 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type { BottomTabBarProps } from 'expo-router/tabs';
+import { Tabs } from 'expo-router';
 import { ReduceMotion, withTiming } from 'react-native-reanimated';
+import TabsLayout from '../app/(tabs)/_layout';
 import { BottomNav } from '../src/ui/BottomNav';
 
+jest.mock('expo-router', () => ({
+  Tabs: Object.assign(() => null, { Screen: () => null }),
+}));
+jest.mock('../src/data/queries', () => ({ useBaby: () => ({ welcomedAt: null }) }));
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/lib/module/mock'));
 jest.mock('react-native-reanimated', () => {
   const mock = jest.requireActual('react-native-reanimated/mock');
@@ -64,5 +70,15 @@ test('the highlight resumes animating when Reduce Motion is turned off', () => {
   expect(withTiming).toHaveBeenCalledWith(expect.any(Number), expect.objectContaining({
     reduceMotion: ReduceMotion.Never,
   }));
+  act(() => view.unmount());
+});
+
+test('before onboarding, a direct link to Foods or History keeps Today reachable', () => {
+  let view!: ReactTestRenderer;
+  act(() => { view = create(<TabsLayout />); });
+  const { tabBar } = view.root.findByType(Tabs).props;
+  expect(tabBar({ state: { index: 0, routes } })).toBeNull();
+  expect(tabBar({ state: { index: 1, routes } }).type).toBe(BottomNav);
+  expect(tabBar({ state: { index: 2, routes } }).type).toBe(BottomNav);
   act(() => view.unmount());
 });
