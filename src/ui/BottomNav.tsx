@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useTranslation } from 'react-i18next';
@@ -23,9 +23,12 @@ export function BottomNav({ state, navigation, insets }: BottomTabBarProps) {
   const [tabWidth, setTabWidth] = useState(0);
   const offset = useSharedValue(0);
 
-  useEffect(() => {
+  const previousIndex = useRef(activeIndex);
+  useLayoutEffect(() => {
+    const selectionChanged = activeIndex !== previousIndex.current;
+    previousIndex.current = activeIndex;
     const target = activeIndex * tabWidth;
-    offset.value = reduceMotion || tabWidth === 0
+    offset.value = reduceMotion || !selectionChanged || tabWidth === 0
       ? target
       : withTiming(target, {
           duration: 260,

@@ -57,16 +57,28 @@ test('a prevented tabPress does not navigate', () => {
   expect(navigation.navigate).not.toHaveBeenCalled();
 });
 
+function measureTabBar(view: ReactTestRenderer) {
+  const tabList = view.root.findAll((node) => node.props.accessibilityRole === 'tablist')[0];
+  act(() => tabList.props.onLayout({ nativeEvent: { layout: { width: 320 } } }));
+}
+
+test('a direct link measures the active highlight without animating from Today', () => {
+  jest.mocked(withTiming).mockClear();
+  const { view } = render(1);
+  measureTabBar(view);
+  expect(withTiming).not.toHaveBeenCalled();
+  act(() => view.unmount());
+});
+
 test('the highlight resumes animating when Reduce Motion is turned off', () => {
   mockReduceMotion = true;
   jest.mocked(withTiming).mockClear();
   const { view, props } = render(1);
-  const tabList = view.root.findAll((node) => node.props.accessibilityRole === 'tablist')[0];
-  act(() => tabList.props.onLayout({ nativeEvent: { layout: { width: 320 } } }));
+  measureTabBar(view);
   expect(withTiming).not.toHaveBeenCalled();
 
   mockReduceMotion = false;
-  act(() => view.update(<BottomNav {...props} />));
+  act(() => view.update(<BottomNav {...props} state={{ ...props.state, index: 2 }} />));
   expect(withTiming).toHaveBeenCalledWith(expect.any(Number), expect.objectContaining({
     reduceMotion: ReduceMotion.Never,
   }));
