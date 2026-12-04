@@ -66,6 +66,8 @@ test('a direct link measures the active highlight without animating from Today',
   jest.mocked(withTiming).mockClear();
   const { view } = render(1);
   measureTabBar(view);
+  const pill = view.root.findAll((node) => node.props.pointerEvents === 'none' && node.props.style?.[0]?.position === 'absolute')[0];
+  expect(pill.props.style[1].transform).toEqual([{ translateX: pill.props.style[0].width }]);
   expect(withTiming).not.toHaveBeenCalled();
   act(() => view.unmount());
 });

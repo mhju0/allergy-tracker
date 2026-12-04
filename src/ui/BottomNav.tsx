@@ -21,24 +21,6 @@ export function BottomNav({ state, navigation, insets }: BottomTabBarProps) {
   const activeRoute = state.routes[state.index]?.name;
   const activeIndex = Math.max(0, ITEMS.findIndex((item) => item.route === activeRoute));
   const [tabWidth, setTabWidth] = useState(0);
-  const offset = useSharedValue(0);
-
-  const previousIndex = useRef(activeIndex);
-  useLayoutEffect(() => {
-    const selectionChanged = activeIndex !== previousIndex.current;
-    previousIndex.current = activeIndex;
-    const target = activeIndex * tabWidth;
-    offset.value = reduceMotion || !selectionChanged || tabWidth === 0
-      ? target
-      : withTiming(target, {
-          duration: 260,
-          easing: Easing.out(Easing.cubic),
-          // The live preference above already controls whether to animate.
-          reduceMotion: ReduceMotion.Never,
-        });
-  }, [activeIndex, tabWidth, reduceMotion, offset]);
-
-  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
 
   return (
     <View style={{ backgroundColor: colors.paper, paddingHorizontal: layout.screenInset, paddingTop: spacing.xs, paddingBottom: Math.max(insets.bottom, spacing.sm) }}>
@@ -57,18 +39,7 @@ export function BottomNav({ state, navigation, insets }: BottomTabBarProps) {
         }}
       >
         {tabWidth > 0 && (
-          <Animated.View
-            pointerEvents="none"
-            style={[{
-              position: 'absolute',
-              top: spacing.xs,
-              bottom: spacing.xs,
-              left: spacing.xs,
-              width: tabWidth,
-              borderRadius: radii.md,
-              backgroundColor: colors.accentTint,
-            }, pillStyle]}
-          />
+          <TabHighlight activeIndex={activeIndex} tabWidth={tabWidth} reduceMotion={reduceMotion} />
         )}
         {ITEMS.map((item, index) => {
           const selected = index === activeIndex;
@@ -105,5 +76,45 @@ export function BottomNav({ state, navigation, insets }: BottomTabBarProps) {
         })}
       </View>
     </View>
+  );
+}
+
+function TabHighlight({ activeIndex, tabWidth, reduceMotion }: {
+  activeIndex: number;
+  tabWidth: number;
+  reduceMotion: boolean;
+}) {
+  const target = activeIndex * tabWidth;
+  const offset = useSharedValue(target);
+
+  const previousIndex = useRef(activeIndex);
+  useLayoutEffect(() => {
+    const selectionChanged = activeIndex !== previousIndex.current;
+    previousIndex.current = activeIndex;
+    offset.value = reduceMotion || !selectionChanged
+      ? target
+      : withTiming(target, {
+          duration: 260,
+          easing: Easing.out(Easing.cubic),
+          // The live preference above already controls whether to animate.
+          reduceMotion: ReduceMotion.Never,
+        });
+  }, [activeIndex, target, reduceMotion, offset]);
+
+  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[{
+        position: 'absolute',
+        top: spacing.xs,
+        bottom: spacing.xs,
+        left: spacing.xs,
+        width: tabWidth,
+        borderRadius: radii.md,
+        backgroundColor: colors.accentTint,
+      }, pillStyle]}
+    />
   );
 }
