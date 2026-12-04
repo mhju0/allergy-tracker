@@ -7,7 +7,13 @@ import { keepKoreanLinesTogether } from './lineBreaks';
 export function Text({ children, ...props }: TextProps & { ref?: Ref<NativeText> }) {
   return (
     <NativeText lineBreakStrategyIOS="hangul-word" {...props}>
-      {typeof children === 'string' ? keepKoreanLinesTogether(children) : children}
+      {typeof children === 'string' ? keepKoreanLinesTogether(children)
+        : isPlainText(children) ? keepKoreanLinesTogether(children.join('')) : children}
     </NativeText>
   );
+}
+
+// {a}{'\n'}{b} arrives as an array; joined, it gets the same rules as one string.
+function isPlainText(children: unknown): children is (string | number)[] {
+  return Array.isArray(children) && children.every((child) => typeof child === 'string' || typeof child === 'number');
 }

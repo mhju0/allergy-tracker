@@ -119,10 +119,8 @@ function AppStack() {
         contentStyle: { backgroundColor: colors.paper },
       }}
     >
-      <Stack.Screen name="index" />
-      <Stack.Screen name="foods" />
+      <Stack.Screen name="(tabs)" />
       <Stack.Screen name="food/[id]" />
-      <Stack.Screen name="calendar" />
       <Stack.Screen name="log-reaction" options={{ presentation: 'modal' }} />
       <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
     </Stack>
