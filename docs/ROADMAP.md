@@ -28,7 +28,7 @@ The 2026-09-05 cleanup audit landed on `main` via [PR #14](https://github.com/mh
    `decode-uri-component` is reachable through Expo Router's `query-string` dependency;
    exploitability remains unverified. Dependabot [PR #13](https://github.com/mhju0/allergy-tracker/pull/13)
    (`decode-uri-component` and `expo-router`) is open. `[Verified] gh api`, 2026-10-28
-2. **Tag the release.** Tag `v3.0.0` after App Store approval (D-50). The last tag is `v2.2.4`. `[Verified]`
+2. **Tag the release.** Done: `v3.0.0` is tagged (D-50). `[Verified]` `git tag`, 2026-12-05
 3. **Owner question: 캘린더 vocabulary.** The bottom tab and the screen title show 기록
    (`nav.history`, `calendar.historyTitle`), while D-30 protects 캘린더 as UI vocabulary. Which one
    is intended is open. `[Verified] src/i18n/ko.json`
