@@ -1,5 +1,6 @@
+import { useCallback, useRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBaby, useFoodsWithStatus } from '../../src/data/queries';
@@ -83,6 +84,16 @@ function Dashboard({ babyName }: { babyName: string | null }) {
   for (const f of foods) counts[f.status]++;
 
   const active = state.kind === 'observing' || state.kind === 'confirm' ? state : null;
+  const scrollView = useRef<ScrollView>(null);
+  const activeTrialId = active?.trial.id;
+  const lastFocusedTrialId = useRef(activeTrialId);
+  useFocusEffect(useCallback(() => {
+    if (activeTrialId && activeTrialId !== lastFocusedTrialId.current) {
+      scrollView.current?.scrollTo({ y: 0, animated: false });
+    }
+    lastFocusedTrialId.current = activeTrialId;
+  }, [activeTrialId]));
+
   const autoclosed = active ? autoclosedBy(foods, active.trial) : undefined;
   const tone = state.kind === 'reacted' ? 'reaction' : state.kind === 'safe' ? 'safe' : state.kind === 'empty' ? 'accent' : 'observing';
   const stateColor = state.kind === 'reacted' ? colors.red : state.kind === 'safe' ? colors.green : state.kind === 'empty' ? colors.accent : colors.amberText;
@@ -91,6 +102,7 @@ function Dashboard({ babyName }: { babyName: string | null }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
       <ScrollView
+        ref={scrollView}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: layout.screenInset, paddingTop: insets.top + 8, paddingBottom: 24 }}
       >

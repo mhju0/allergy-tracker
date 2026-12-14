@@ -11,7 +11,11 @@ export default function TabsLayout() {
   const reduceMotion = useReduceMotion();
   return (
     <Tabs
-      tabBar={(props) => (baby?.welcomedAt ? <BottomNav {...props} /> : null)}
+      tabBar={(props) => {
+        const route = props.state.routes[props.state.index]?.name;
+        if (route === 'index' && !baby?.welcomedAt) return null;
+        return <BottomNav {...props} />;
+      }}
       screenOptions={{
         headerShown: false,
         animation: reduceMotion ? 'none' : 'fade',

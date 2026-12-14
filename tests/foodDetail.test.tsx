@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import FoodDetail from '../app/food/[id]';
 import { Text } from '../src/ui/Text';
+import { Button } from '../src/ui/Button';
 import type { FoodWithStatus } from '../src/data/queries';
 
 jest.mock('../src/trialLifecycle/sqlite', () => ({ startTrial: jest.fn(), confirmSafe: jest.fn(), cancelTrial: jest.fn() }));
@@ -11,9 +12,12 @@ jest.mock('../src/data/queries', () => ({
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { exists: () => false } }) }));
 jest.mock('../src/i18n', () => ({ foodLabel: (food: { name: string }) => food.name }));
+jest.mock('../src/data/useStartTrialFlow', () => ({
+  useStartTrialFlow: () => (_food: unknown, onStarted: () => void) => onStarted(),
+}));
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'egg' }),
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => mockRouter,
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -34,6 +38,12 @@ const mockFoods: FoodWithStatus[] = [{
   food: { id: 'egg', name: 'foodName.egg', isCustom: false, allergenGroup: 'egg' },
   status: 'reacted', latest: reactedTrial, trials: [reactedTrial],
 }];
+const mockRouter = {
+  canDismiss: jest.fn(),
+  dismissAll: jest.fn(),
+  navigate: jest.fn(),
+  replace: jest.fn(),
+};
 let view: ReactTestRenderer;
 
 afterEach(() => act(() => view?.unmount()));
@@ -44,4 +54,22 @@ test('the reacted subline describes the latest reaction, as Home does (D-58)', (
   // The subline sits right under the food's name; the history list below shows both reactions.
   const subline = texts[texts.indexOf('foodName.egg') + 1];
   expect(subline).toBe('reaction.severityLevel.severe · reaction.symptom.hives');
+});
+
+test.each([false, true])('starting a trial returns to Today with canDismiss=%s', (canDismiss) => {
+  jest.clearAllMocks();
+  mockRouter.canDismiss.mockReturnValue(canDismiss);
+  act(() => { view = create(<FoodDetail />); });
+  const start = view.root.findAllByType(Button).find((button) => button.props.label === 'food.retest');
+  act(() => start!.props.onPress());
+
+  if (canDismiss) {
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+    expect(mockRouter.navigate).toHaveBeenCalledWith('/');
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  } else {
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+    expect(mockRouter.dismissAll).not.toHaveBeenCalled();
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+  }
 });

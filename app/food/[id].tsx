@@ -78,6 +78,10 @@ export default function FoodDetail() {
 
   // The new Trial shows on 오늘, whichever tab opened this page.
   const onStart = () => startFlow(food, () => {
+    if (!router.canDismiss()) {
+      router.replace('/');
+      return;
+    }
     router.dismissAll();
     router.navigate('/');
   });
