@@ -28,6 +28,15 @@ export function latestTrial<T extends TrialLike>(trials: T[]): T | undefined {
   return latest;
 }
 
+// The Trial that a new reaction belongs to. A food whose Trials were all
+// cancelled was still eaten, so its last one takes the reaction (D-62).
+export function reactionTrial<T extends TrialLike>(trials: T[]): T | undefined {
+  return latestTrial(trials) ?? trials.reduce<T | undefined>(
+    (last, trial) => (last && last.startedAt.getTime() >= trial.startedAt.getTime() ? last : trial),
+    undefined,
+  );
+}
+
 export function deriveStatus(trials: TrialLike[]): FoodStatus {
   const latest = latestTrial(trials);
   if (!latest) return 'untried';

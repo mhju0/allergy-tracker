@@ -7,6 +7,7 @@ import {
   type LifecycleTransaction,
   type LifecycleTrial,
 } from '.';
+import { dayMark } from '../domain/calendar';
 
 const D = (value: string) => new Date(value);
 const NOW = D('2026-07-20T12:00:00Z');
@@ -138,6 +139,55 @@ describe('Trial lifecycle', () => {
     expect(active).toMatchObject({ outcome: 'reacted', endedAt: NOW });
     expect(h.transactions()).toBe(1);
     expect(h.notifier.replace).toHaveBeenCalledWith(undefined);
+  });
+
+  test('a late reaction marks the latest Trial when every Trial of the food was cancelled', async () => {
+    const older = trial({ id: 't0', startedAt: D('2026-07-10T12:00:00Z'), outcome: 'cancelled', endedAt: D('2026-07-11T12:00:00Z') });
+    // Local times: the calendar checks below are about local days.
+    const stopped = D('2026-07-17T15:00:00');
+    const latest = trial({ startedAt: D('2026-07-17T12:00:00'), outcome: 'cancelled', endedAt: stopped });
+    const milk = trial({ id: 't2', foodId: 'milk' });
+    const h = harness([latest, older, milk]);
+
+    const result = await h.lifecycle.react({
+      foodId: 'egg',
+      symptoms: ['hives'],
+      severity: 'moderate',
+      occurredAt: D('2026-07-20T11:30:00Z'),
+      note: null,
+    });
+
+    expect(result).toMatchObject({ ok: true, closedActive: false });
+    expect(h.reactions).toEqual([expect.objectContaining({ trialId: 't1' })]);
+    expect(older.outcome).toBe('cancelled');
+    // It keeps the day it was stopped, so the calendar marks no day that nobody watched.
+    expect(latest).toMatchObject({ outcome: 'reacted', endedAt: stopped });
+    expect(dayMark(D('2026-07-17T12:00:00'), [latest], [], [], NOW).tint).toBe('amber');
+    expect(dayMark(D('2026-07-18T12:00:00'), [latest], [], [], NOW).tint).toBeNull();
+    // Another food's running Trial and its reminders are left alone.
+    expect(milk.outcome).toBeNull();
+    expect(h.notifier.replace).not.toHaveBeenCalled();
+  });
+
+  test('a late reaction still goes to a finished Trial before a later cancelled one', async () => {
+    const safe = trial({ id: 't0', startedAt: D('2026-07-10T12:00:00Z'), outcome: 'safe', endedAt: D('2026-07-13T12:00:00Z') });
+    const cancelled = trial({ outcome: 'cancelled', endedAt: D('2026-07-19T15:00:00Z') });
+    const h = harness([safe, cancelled]);
+
+    await h.lifecycle.react({ foodId: 'egg', symptoms: ['rash'], severity: 'mild', occurredAt: NOW, note: null });
+
+    expect(h.reactions).toEqual([expect.objectContaining({ trialId: 't0' })]);
+    expect(safe).toMatchObject({ outcome: 'reacted', endedAt: NOW });
+    expect(cancelled.outcome).toBe('cancelled');
+  });
+
+  test('a food that was never tried has no Trial for a reaction', async () => {
+    const h = harness([trial()]);
+
+    const result = await h.lifecycle.react({ foodId: 'milk', symptoms: ['rash'], severity: 'mild', occurredAt: NOW, note: null });
+
+    expect(result).toEqual({ ok: false, reason: 'no_trial' });
+    expect(h.reactions).toHaveLength(0);
   });
 
   test('rejects an early safe confirmation and idempotently accepts a closed Trial', async () => {

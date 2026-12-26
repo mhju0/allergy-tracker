@@ -1,5 +1,5 @@
 import { computeTrialNotifications, type PlannedNotification } from '../domain/notifications';
-import { decideStartTrial, isWindowElapsed, latestTrial, type AutoClose, type TrialLike } from '../domain/status';
+import { decideStartTrial, isWindowElapsed, reactionTrial, type AutoClose, type TrialLike } from '../domain/status';
 import type { ObservationLike } from '../observation';
 
 export type LifecycleFood = {
@@ -170,19 +170,23 @@ export function createTrialLifecycle({ persistence, notifier, now, newId }: {
       | PersistenceFailure;
     try {
       transition = persistence.transaction((transaction) => {
-        const latest = latestTrial(transaction.trialsForFood(command.foodId));
-        if (!latest) return { ok: false, reason: 'no_trial' };
+        const target = reactionTrial(transaction.trialsForFood(command.foodId));
+        if (!target) return { ok: false, reason: 'no_trial' };
         const recorded: LifecycleReaction = {
           id: newId(),
-          trialId: latest.id,
+          trialId: target.id,
           symptoms: command.symptoms,
           severity: command.severity,
           occurredAt: command.occurredAt,
           note: command.note,
         };
         transaction.insertReaction(recorded);
-        const closedActive = latest.outcome === null;
-        if (latest.outcome !== 'reacted') transaction.markReacted(latest.id, at);
+        const closedActive = target.outcome === null;
+        if (target.outcome !== 'reacted') {
+          // A cancelled Trial keeps its end: nobody watched the days after it.
+          const endedAt = target.outcome === 'cancelled' ? target.endedAt : null;
+          transaction.markReacted(target.id, endedAt ?? at);
+        }
         return { ok: true, reaction: recorded, closedActive };
       });
     } catch {

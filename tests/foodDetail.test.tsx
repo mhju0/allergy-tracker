@@ -34,10 +34,9 @@ const reactedTrial = {
   ],
   observations: [],
 };
-const mockFoods: FoodWithStatus[] = [{
-  food: { id: 'egg', name: 'foodName.egg', isCustom: false, allergenGroup: 'egg' },
-  status: 'reacted', latest: reactedTrial, trials: [reactedTrial],
-}];
+const egg = { id: 'egg', name: 'foodName.egg', isCustom: false, allergenGroup: 'egg' };
+const reactedEgg: FoodWithStatus = { food: egg, status: 'reacted', latest: reactedTrial, trials: [reactedTrial] };
+let mockFoods: FoodWithStatus[] = [reactedEgg];
 const mockRouter = {
   canDismiss: jest.fn(),
   dismissAll: jest.fn(),
@@ -46,7 +45,10 @@ const mockRouter = {
 };
 let view: ReactTestRenderer;
 
-afterEach(() => act(() => view?.unmount()));
+afterEach(() => {
+  act(() => view?.unmount());
+  mockFoods = [reactedEgg];
+});
 
 test('the reacted subline describes the latest reaction, as Home does (D-58)', () => {
   act(() => { view = create(<FoodDetail />); });
@@ -54,6 +56,19 @@ test('the reacted subline describes the latest reaction, as Home does (D-58)', (
   // The subline sits right under the food's name; the history list below shows both reactions.
   const subline = texts[texts.indexOf('foodName.egg') + 1];
   expect(subline).toBe('reaction.severityLevel.severe · reaction.symptom.hives');
+});
+
+test('a reaction can be logged on any food that was tried, even when every trial was cancelled (D-62)', () => {
+  const cancelled = { ...reactedTrial, outcome: 'cancelled' as const, reactions: [] };
+  const labels = (trials: typeof cancelled[]) => {
+    mockFoods = [{ food: egg, status: 'untried', latest: undefined, trials }];
+    act(() => { view = create(<FoodDetail />); });
+    const shown = view.root.findAllByType(Button).map((button) => button.props.label);
+    act(() => view.unmount());
+    return shown;
+  };
+  expect(labels([cancelled])).toEqual(['food.startTrial', 'food.newReaction']);
+  expect(labels([])).toEqual(['food.startTrial']);
 });
 
 test.each([false, true])('starting a trial returns to Today with canDismiss=%s', (canDismiss) => {

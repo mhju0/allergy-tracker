@@ -6,7 +6,7 @@ import { useBaby, useFoodsWithStatus } from '../../src/data/queries';
 import { cancelTrial } from '../../src/trialLifecycle/sqlite';
 import { useStartTrialFlow } from '../../src/data/useStartTrialFlow';
 import { foodLabel } from '../../src/i18n';
-import { isWindowElapsed } from '../../src/domain/status';
+import { isWindowElapsed, reactionTrial } from '../../src/domain/status';
 import { latestReaction as pickLatestReaction, trialDay } from '../../src/domain/homeState';
 import { buildRecords, reactionSummary, type RecordKind } from '../../src/domain/records';
 import { familyOf } from '../../src/db/families';
@@ -149,7 +149,7 @@ export default function FoodDetail() {
             icon={<Icon name="clock" size={19} color={colors.onAccent} />}
             onPress={onStart}
           />
-          {status !== 'untried' && <Button label={t('food.newReaction')} variant="danger" icon={<Icon name="warning" size={19} color={colors.red} />} onPress={() => router.push({ pathname: '/log-reaction', params: { foodId: food.id } })} />}
+          {reactionTrial(entry.trials) && <Button label={t('food.newReaction')} variant="danger" icon={<Icon name="warning" size={19} color={colors.red} />} onPress={() => router.push({ pathname: '/log-reaction', params: { foodId: food.id } })} />}
         </View>
       )}
 

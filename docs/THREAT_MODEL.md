@@ -24,7 +24,7 @@ Checked against the code on 2026-12-26 at b8951a9.
 | What could happen | What stops it today | Where |
 | --- | --- | --- |
 | A food that nobody watched shows 안전 | When the next trial starts, an elapsed trial with no observation closes as cancelled. Nothing can be marked safe early, and marking an unwatched food safe by hand asks first | `src/domain/status.ts`, `src/trialLifecycle/index.ts`, `src/ui/MarkSafeButton.tsx` |
-| A food that caused a reaction looks safe or is restarted by accident | A logged reaction marks the latest trial as reacted, and restarting a food that shows 반응 asks first | `src/trialLifecycle/index.ts`, `src/data/useStartTrialFlow.ts` |
+| A food that caused a reaction looks safe or is restarted by accident | A logged reaction marks the latest trial as reacted, or the latest cancelled one when there is no other (D-62). Restarting a food that shows 반응 asks first | `src/domain/status.ts`, `src/trialLifecycle/index.ts`, `src/data/useStartTrialFlow.ts` |
 | A severe reaction gets no 119 card | Severity and red-flag rules, with tests | `src/domain/emergency.ts`, `app/log-reaction.tsx` |
 | Replacing a trial loses the old one halfway | Cancel and start share one transaction | `src/trialLifecycle/index.ts` |
 | An old notification writes to the wrong trial or day | The tap carries its trial and day, and is ignored if that trial is no longer active | `src/services/notify.ts`, `src/observation/index.ts` |
