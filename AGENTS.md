@@ -36,4 +36,5 @@ UI checks in the cloud: headless Playwright against a dev server inside the VM, 
 ## Docs
 - Evidence order: source/tests, Git history, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `.memory/`.
 - `.memory/README.md` (private, git-ignored): read at session start; update `.memory/handoff.md` before ending. More in `docs/agent-notes.md`.
+- Read `docs/THREAT_MODEL.md` before you change trial or reaction logic, stored records, export, notifications or the emergency card.
 - Also: `CONTEXT.md` (domain glossary), `docs/design-spec.md`, `README.md`.
