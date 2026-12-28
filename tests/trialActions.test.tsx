@@ -1,10 +1,12 @@
 import { Alert } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { useStartTrialFlow } from '../src/data/useStartTrialFlow';
+import { CheckinPill } from '../src/ui/CheckinPill';
 import { MarkSafeButton } from '../src/ui/MarkSafeButton';
 import { Button } from '../src/ui/Button';
 import FoodDetail from '../app/food/[id]';
 import { startTrial, confirmSafe, cancelTrial } from '../src/trialLifecycle/sqlite';
+import { recordObservation } from '../src/observation/sqlite';
 import type { FoodWithStatus } from '../src/data/queries';
 
 jest.mock('../src/trialLifecycle/sqlite', () => ({
@@ -169,24 +171,49 @@ test('a failed cancellation from Food detail is visible', async () => {
   expect(Alert.alert).toHaveBeenLastCalledWith('errors.generic');
 });
 
-// 다시 관찰 takes the place of 안전으로 표시 (D-63). A Trial closed at 12:00:00.999 is
-// stored as 12:00:00: a second tap 300 ms later finds it 1299 ms old.
-test('a double tap on 안전으로 표시 starts no new Trial', async () => {
+// The second half of a double tap lands on a button that has only just come up (D-63).
+// A change at 12:00:00.999 is stored as 12:00:00: 300 ms later it reads as 1299 ms old.
+const changedAt = new Date('2026-07-20T12:00:00Z');
+const atAge = (ms: number) => jest.spyOn(Date, 'now').mockReturnValue(changedAt.getTime() + ms);
+
+test('a double tap that starts a Trial records no check-in', async () => {
+  jest.mocked(recordObservation).mockResolvedValue({ ok: true } as never);
+  const justStarted = { ...currentTrial, startedAt: changedAt, observations: [] };
+  act(() => { view = create(<CheckinPill foodId="egg" trial={justStarted} now={changedAt} filled />); });
+  const tap = () => act(async () => { view.root.findAllByProps({ accessibilityHint: 'food.checkinHint' })[0].props.onPress(); });
+  atAge(1299);
+  await tap();
+  expect(recordObservation).not.toHaveBeenCalled();
+  atAge(2000);
+  await tap();
+  expect(recordObservation).toHaveBeenCalledTimes(1);
+});
+
+const safeBefore = { ...currentTrial, id: 't0', foodId: 'milk', outcome: 'safe' as const, endedAt: new Date('2026-07-10T12:00:00Z') };
+const markedSafe = { ...currentTrial, foodId: 'milk', outcome: 'safe' as const, endedAt: changedAt };
+const stopped = { ...currentTrial, foodId: 'milk', outcome: 'cancelled' as const, endedAt: changedAt };
+test.each([
+  ['안전으로 표시', { status: 'safe' as const, latest: markedSafe, trials: [markedSafe] }],
+  ['관찰 중단', { status: 'untried' as const, latest: undefined, trials: [stopped] }],
+  ['관찰 중단 of a food that was safe', { status: 'safe' as const, latest: safeBefore, trials: [safeBefore, stopped] }],
+])('a double tap on %s starts no new Trial', async (_, milkNow) => {
   jest.mocked(startTrial).mockResolvedValue({ ok: true } as never);
-  const closedAt = new Date('2026-07-20T12:00:00Z');
-  const atAge = (ms: number) => jest.spyOn(Date, 'now').mockReturnValue(closedAt.getTime() + ms);
-  const justClosed = { ...currentTrial, foodId: 'milk', outcome: 'safe' as const, endedAt: closedAt };
-  const foods: FoodWithStatus[] = [{ food: milk, status: 'safe', latest: justClosed, trials: [justClosed] }];
+  const foods: FoodWithStatus[] = [{ food: milk, ...milkNow }];
   let again: ReturnType<typeof useStartTrialFlow> | undefined;
-  function ClosedProbe() {
+  function EndedProbe() {
     again = useStartTrialFlow(foods, 3);
     return null;
   }
-  act(() => { view = create(<ClosedProbe />); });
+  act(() => { view = create(<EndedProbe />); });
+  const tap = () => act(async () => { await again?.(milk); });
   atAge(1299);
-  await act(async () => { await again?.(milk); });
+  await tap();
   expect(startTrial).not.toHaveBeenCalled();
   atAge(2000);
-  await act(async () => { await again?.(milk); });
+  await tap();
   expect(startTrial).toHaveBeenCalledTimes(1);
+  // A phone clock that was moved back must not block the button until it catches up.
+  atAge(-3_600_000);
+  await tap();
+  expect(startTrial).toHaveBeenCalledTimes(2);
 });

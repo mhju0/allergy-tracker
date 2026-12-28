@@ -6,6 +6,7 @@ import type { FoodWithStatus } from './queries';
 import { foodLabel } from '../i18n';
 import type { Food } from '../db/schema';
 import { showAlert } from '../ui/alert';
+import { isSecondTap } from '../ui/secondTap';
 
 // The one shared way to start a trial from UI. startTrial stores the Trial, then
 // asks about notifications; on the one-active-trial conflict, offer
@@ -70,11 +71,8 @@ export function useStartTrialFlow(foods: FoodWithStatus[], windowDays: number) {
 
   return async (food: Food, onStarted?: () => void) => {
     const entry = foods.find((f) => f.food.id === food.id);
-    // 다시 관찰 takes the place of 안전으로 표시, so this may be the second half of a
-    // double tap on it (D-63). Times are stored in whole seconds: two of them last
-    // at least one.
-    const sinceEnd = Date.now() - (entry?.latest?.endedAt?.getTime() ?? 0);
-    if (sinceEnd >= 0 && sinceEnd < 2000) return;
+    // Every Trial counts: `latest` leaves out one that was just stopped.
+    if (entry?.trials.some((trial) => isSecondTap(trial.endedAt))) return;
     if (entry?.status !== 'reacted') return begin(food, onStarted);
     showAlert(t('food.retestReactedTitle'), t('food.retestReactedBody'), [
       { text: t('food.close'), style: 'cancel' },
