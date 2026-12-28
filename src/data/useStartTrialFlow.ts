@@ -1,19 +1,25 @@
 import { useRef } from 'react';
+import { useNavigation } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { startTrial } from '../trialLifecycle/sqlite';
 import type { FoodWithStatus } from './queries';
 import { foodLabel } from '../i18n';
 import type { Food } from '../db/schema';
 import { showAlert } from '../ui/alert';
+import { isSecondTap } from '../ui/secondTap';
 
-// The one shared way to start a trial from UI: contextual notification ask,
-// then startTrial; on the one-active-trial conflict, offer cancel-and-start.
+// The one shared way to start a trial from UI. startTrial stores the Trial, then
+// asks about notifications; on the one-active-trial conflict, offer
+// cancel-and-start.
 // A food with a recorded reaction asks for confirmation first, whether it was
 // started from its detail page or picked from the Foods picker.
 // onStarted fires only when a trial actually began; the picker and the detail
-// page use it to return to 오늘, where the new Trial shows.
+// page use it to return to 오늘, where the new Trial shows. The page already shows
+// the Trial while iOS has not answered (D-63), so by then the parent may have
+// opened another screen, such as the reaction form. They stay there.
 export function useStartTrialFlow(foods: FoodWithStatus[], windowDays: number) {
   const { t } = useTranslation();
+  const navigation = useNavigation();
   const starting = useRef(false);
 
   const begin = async (food: Food, onStarted?: () => void) => {
@@ -22,7 +28,7 @@ export function useStartTrialFlow(foods: FoodWithStatus[], windowDays: number) {
     try {
       const res = await startTrial({ food, windowDays });
       if (res.ok) {
-        onStarted?.();
+        if (navigation.isFocused()) onStarted?.();
         return;
       }
       if (res.reason === 'persistence_failed') {
@@ -45,8 +51,8 @@ export function useStartTrialFlow(foods: FoodWithStatus[], windowDays: number) {
             starting.current = true;
             try {
               const retry = await startTrial({ food, windowDays, replaceActiveTrialId: activeTrialId });
-              if (retry.ok) onStarted?.();
-              else showAlert(t(retry.reason === 'persistence_failed' ? 'errors.generic' : 'food.trialBlocked'));
+              if (!retry.ok) showAlert(t(retry.reason === 'persistence_failed' ? 'errors.generic' : 'food.trialBlocked'));
+              else if (navigation.isFocused()) onStarted?.();
             } catch {
               showAlert(t('errors.generic'));
             } finally {
@@ -64,7 +70,10 @@ export function useStartTrialFlow(foods: FoodWithStatus[], windowDays: number) {
   };
 
   return async (food: Food, onStarted?: () => void) => {
-    if (foods.find((f) => f.food.id === food.id)?.status !== 'reacted') return begin(food, onStarted);
+    const entry = foods.find((f) => f.food.id === food.id);
+    // Every Trial counts: `latest` leaves out one that was just stopped.
+    if (entry?.trials.some((trial) => isSecondTap(trial.endedAt))) return;
+    if (entry?.status !== 'reacted') return begin(food, onStarted);
     showAlert(t('food.retestReactedTitle'), t('food.retestReactedBody'), [
       { text: t('food.close'), style: 'cancel' },
       { text: t('food.retestReactedConfirm'), onPress: () => { void begin(food, onStarted); } },

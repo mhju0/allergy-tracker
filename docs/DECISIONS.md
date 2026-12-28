@@ -386,6 +386,19 @@ All four came out of a grilling session and are recorded in `.superpowers/sdd/pr
 - Home orders such a food by the later of that end and its symptom (D-58). A reaction logged for an earlier day can therefore stay behind a food that finished later, and only the 반응 count on Home shows it.
 - `latestTrial` and `deriveStatus` are unchanged: a cancelled Trial alone still says nothing about a food.
 
+### D-63 · A record never waits for iOS; only reminder work does — `ACTIVE`
+- **2026-12-28: the owner approved that saving a reaction no longer waits for iOS.** While a Trial is running, the lifecycle asks iOS at launch and on every return to the app whether notifications are allowed, and iOS can take seconds to answer. Every Trial command waited in the same chain. Until the answer came, a reaction was not stored, its form stayed open, and closing the app lost the entry.
+- `start`, `react`, `confirmSafe` and `cancel` in `src/trialLifecycle/index.ts` now write at once, each in one synchronous transaction, so two commands still cannot mix. The queue holds only reminder work, in the order of the writes, so the last write decides which reminders are left.
+- `react`, `confirmSafe` and `cancel` return as soon as the record is stored, and no longer report on reminders.
+- `start` still returns only after iOS has answered, so the first permission question appears over the page the parent tapped. The page already shows the new Trial by then. A parent who has opened another screen, such as the reaction form, stays there instead of being taken to 오늘 (`src/data/useStartTrialFlow.ts`).
+- Reminders are planned after iOS has answered. It refuses a time that has passed, and the reminders after it would be missing too.
+- The form can still be tapped while it closes, and a second tap there stored the reaction twice. That was possible before; a save that no longer waits makes it easier. So the form takes no second tap after a save (`app/log-reaction.tsx`).
+- A page also changes at once, so the second half of a double tap can land on a button that has only just come up: the check-in on 오늘 after a start, or 다시 관찰 after 안전으로 표시 or 관찰 중단. It stored a check-in or a Trial that nobody meant. That was possible before, whenever iOS answered quickly. So for one to two seconds a check-in does nothing after its Trial has started, and a start does nothing after a Trial of that food has ended (`src/ui/secondTap.ts`).
+- **Limit:** until iOS answers, the old reminders stay scheduled. A tap on one for a closed Trial is ignored, and the next launch clears them if the app was closed first.
+- **Limit:** if the app is closed before iOS has answered the very first start, that Trial is stored but runs without reminders: nothing asks for the permission again until the next start or 설정. That was so before this change too. What is new is that a start no longer waits behind earlier reminder work.
+- **Limit:** while a start waits for iOS, one more start from the same page is ignored without a message, even if the parent has stopped the first Trial meanwhile.
+- **Left to the owner:** whether `start` should also return before the permission question. It would change what the parent sees.
+
 ---
 
 ## Part III — standing prohibitions
