@@ -62,17 +62,18 @@ function harness(initialTrials: LifecycleTrial[] = []) {
     replace: jest.fn(async (_active) => undefined),
   };
   let id = 0;
+  const clock = { now: NOW };
   const lifecycle = createTrialLifecycle({
     persistence,
     notifier,
-    now: () => NOW,
+    now: () => clock.now,
     newId: () => `new-${++id}`,
   });
-  return { lifecycle, notifier, trials, reactions, transactions: () => transactions };
+  return { lifecycle, notifier, trials, reactions, clock, transactions: () => transactions };
 }
 
 describe('Trial lifecycle', () => {
-  test('serializes concurrent starts so only one active Trial is created', async () => {
+  test('two starts at once create only one active Trial', async () => {
     const h = harness();
 
     const [first, second] = await Promise.all([
@@ -134,10 +135,11 @@ describe('Trial lifecycle', () => {
       note: null,
     });
 
-    expect(result).toMatchObject({ ok: true, notifications: 'ready' });
+    expect(result).toMatchObject({ ok: true, closedActive: true });
     expect(h.reactions).toHaveLength(1);
     expect(active).toMatchObject({ outcome: 'reacted', endedAt: NOW });
     expect(h.transactions()).toBe(1);
+    await new Promise(setImmediate);
     expect(h.notifier.replace).toHaveBeenCalledWith(undefined);
   });
 
@@ -200,6 +202,7 @@ describe('Trial lifecycle', () => {
     active.endedAt = D('2026-07-20T11:00:00Z');
     await expect(h.lifecycle.confirmSafe({ trialId: active.id }))
       .resolves.toMatchObject({ ok: true, status: 'existing' });
+    expect(h.notifier.replace).not.toHaveBeenCalled();
   });
 
   test('cancel never overwrites a finished Trial', async () => {
@@ -211,6 +214,112 @@ describe('Trial lifecycle', () => {
     expect(result).toMatchObject({ ok: true, status: 'existing' });
     expect(finished.outcome).toBe('safe');
     expect(h.notifier.replace).not.toHaveBeenCalled();
+  });
+
+  test('reminders that could not be cleared are cleared by the next reconcile', async () => {
+    const h = harness([trial()]);
+    h.notifier.replace.mockRejectedValueOnce(new Error('notifications unavailable'));
+
+    await expect(h.lifecycle.react({ foodId: 'egg', symptoms: ['hives'], severity: 'mild', occurredAt: NOW, note: null }))
+      .resolves.toMatchObject({ ok: true });
+    await expect(h.lifecycle.reconcile()).resolves.toEqual({ ok: true, notifications: 'ready' });
+
+    expect(h.notifier.replace.mock.calls).toEqual([[undefined], [undefined]]);
+  });
+
+  // While a Trial is running, every launch and return to the app asks iOS whether
+  // notifications are allowed, and iOS can take seconds to answer. Records do not
+  // wait for it (D-63).
+  describe('while iOS has not answered about notifications', () => {
+    const opened = async (trials: LifecycleTrial[], at = NOW) => {
+      const h = harness(trials);
+      h.clock.now = at;
+      let answer!: (granted: boolean) => void;
+      h.notifier.permissionGranted.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      void h.lifecycle.reconcile();
+      await Promise.resolve();
+      expect(h.notifier.permissionGranted).toHaveBeenCalledTimes(1);
+      const iosAnswers = async () => {
+        answer(true);
+        await new Promise(setImmediate);
+      };
+      return { ...h, iosAnswers };
+    };
+
+    test('a reaction is recorded at once, and its Trial keeps no reminder afterwards', async () => {
+      const active = trial();
+      const h = await opened([active]);
+
+      await expect(h.lifecycle.react({ foodId: 'egg', symptoms: ['hives'], severity: 'moderate', occurredAt: NOW, note: null }))
+        .resolves.toMatchObject({ ok: true, closedActive: true });
+
+      expect(h.reactions).toHaveLength(1);
+      expect(active).toMatchObject({ outcome: 'reacted', endedAt: NOW });
+      expect(h.notifier.replace).not.toHaveBeenCalled();
+      await h.iosAnswers();
+      expect(h.notifier.replace).toHaveBeenLastCalledWith(undefined);
+    });
+
+    test.each([['confirmSafe', 'safe'], ['cancel', 'cancelled']] as const)('%s closes the Trial at once, and it keeps no reminder afterwards', async (command, outcome) => {
+      const elapsed = trial({ startedAt: D('2026-07-16T12:00:00Z') });
+      const h = await opened([elapsed]);
+
+      await expect(h.lifecycle[command]({ trialId: elapsed.id })).resolves.toEqual({ ok: true, status: 'recorded' });
+
+      expect(elapsed).toMatchObject({ outcome, endedAt: NOW });
+      expect(h.notifier.replace).not.toHaveBeenCalled();
+      await h.iosAnswers();
+      expect(h.notifier.replace).toHaveBeenLastCalledWith(undefined);
+    });
+
+    test('a new Trial is recorded at once and ends up with the reminders', async () => {
+      const h = await opened([trial()]);
+
+      const started = h.lifecycle.start({ food: food('milk'), windowDays: 3, replaceActiveTrialId: 't1' });
+
+      expect(h.trials).toEqual([
+        expect.objectContaining({ id: 't1', outcome: 'cancelled', endedAt: NOW }),
+        expect.objectContaining({ foodId: 'milk', outcome: null }),
+      ]);
+      await h.iosAnswers();
+      await expect(started).resolves.toMatchObject({ ok: true, notifications: 'ready' });
+      expect(h.notifier.replace).toHaveBeenLastCalledWith(expect.objectContaining({ food: food('milk') }));
+    });
+
+    test('a reaction to a Trial that has just started leaves no reminder behind', async () => {
+      const h = await opened([trial()]);
+
+      const started = h.lifecycle.start({ food: food('milk'), windowDays: 3, replaceActiveTrialId: 't1' });
+      await h.lifecycle.react({ foodId: 'milk', symptoms: ['hives'], severity: 'moderate', occurredAt: NOW, note: null });
+
+      expect(h.trials[1]).toMatchObject({ foodId: 'milk', outcome: 'reacted' });
+      await h.iosAnswers();
+      await started;
+      expect(h.notifier.replace).toHaveBeenLastCalledWith(undefined);
+    });
+
+    test.each(['react', 'cancel'] as const)('a Trial started right after %s keeps its reminders', async (command) => {
+      const h = await opened([trial()]);
+
+      const closed = command === 'react'
+        ? h.lifecycle.react({ foodId: 'egg', symptoms: ['hives'], severity: 'mild', occurredAt: NOW, note: null })
+        : h.lifecycle.cancel({ trialId: 't1' });
+      const started = h.lifecycle.start({ food: food('milk'), windowDays: 3 });
+
+      await h.iosAnswers();
+      await expect(Promise.all([closed, started])).resolves.toEqual([
+        expect.objectContaining({ ok: true }), expect.objectContaining({ ok: true, notifications: 'ready' }),
+      ]);
+      expect(h.notifier.replace).toHaveBeenLastCalledWith(expect.objectContaining({ food: food('milk') }));
+    });
+
+    test('a reminder time that passed before iOS answered is left out', async () => {
+      const h = await opened([trial({ startedAt: D('2026-07-20T18:00:00') })], D('2026-07-20T18:59:00'));
+      h.clock.now = D('2026-07-20T19:00:01');
+      await h.iosAnswers();
+
+      expect(h.notifier.replace.mock.lastCall?.[0]?.planned[0]).toEqual({ kind: 'checkin', day: 2, fireAt: D('2026-07-21T09:00:00') });
+    });
   });
 
   test('foreground reconciliation derives the future schedule from the active Trial', async () => {

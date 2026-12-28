@@ -62,6 +62,7 @@ export default function LogReaction() {
   const save = async () => {
     if (saving.current) return;
     saving.current = true;
+    let saved = false;
     try {
       const result = await recordReaction({
         foodId: entry.food.id,
@@ -74,12 +75,15 @@ export default function LogReaction() {
         showAlert(t('errors.generic'));
         return;
       }
+      saved = true;
       if (navigation.isFocused()) router.back();
       showAlert(t('reaction.savedTitle', { food: foodLabel(entry.food) }), t(delayed ? 'reaction.savedBodyDelayed' : 'reaction.savedBodyActive'));
     } catch {
       showAlert(t('errors.generic'));
     } finally {
-      saving.current = false;
+      // Stays set after a save: the form is closing, and one more tap would
+      // store the reaction twice.
+      saving.current = saved;
     }
   };
 

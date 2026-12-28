@@ -64,16 +64,20 @@ export function createTrialLifecycle({ persistence, notifier, now, newId }: {
   now: () => Date;
   newId: () => string;
 }) {
+  // Reminder work alone waits here. iOS may take seconds to answer about
+  // notifications, and a record must not wait for it (D-63). Each command writes
+  // first and queues its reminders with no await in between, so the queue keeps
+  // the order of the writes: the last one decides which reminders are left.
   let pending: Promise<unknown> = Promise.resolve();
 
-  const serialized = <T>(work: () => Promise<T>): Promise<T> => {
+  const queued = <T>(work: () => Promise<T>): Promise<T> => {
     const result = pending.then(work, work);
     pending = result.then(() => undefined, () => undefined);
     return result;
   };
 
   const replaceActiveNotifications = async (
-    active: ActiveNotificationSchedule,
+    { trial, food }: Omit<ActiveNotificationSchedule, 'planned'>,
     requestPermission: boolean,
   ): Promise<NotificationState> => {
     let granted: boolean;
@@ -84,8 +88,11 @@ export function createTrialLifecycle({ persistence, notifier, now, newId }: {
     } catch {
       return 'degraded';
     }
+    // Planned only now: iOS refuses a time that passed while it was answering,
+    // and every reminder after it would be missing too.
+    const planned = computeTrialNotifications(trial.startedAt, trial.windowDays, now());
     try {
-      await notifier.replace(granted ? active : undefined);
+      await notifier.replace(granted ? { trial, food, planned } : undefined);
       return granted ? 'ready' : 'unavailable';
     } catch {
       return 'degraded';
@@ -101,11 +108,11 @@ export function createTrialLifecycle({ persistence, notifier, now, newId }: {
     }
   };
 
-  const start = (command: {
+  const start = async (command: {
     food: LifecycleFood;
     windowDays: number;
     replaceActiveTrialId?: string;
-  }) => serialized(async () => {
+  }) => {
     const at = now();
     let transition:
       | { ok: true; trial: LifecycleTrial; autoClosed: AutoClose | null }
@@ -147,22 +154,19 @@ export function createTrialLifecycle({ persistence, notifier, now, newId }: {
       transition = { ok: false, reason: 'persistence_failed' };
     }
     if (!transition.ok) return transition;
-    const active = {
-      trial: transition.trial,
-      food: command.food,
-      planned: computeTrialNotifications(at, command.windowDays, at),
-    };
-    const notifications = await replaceActiveNotifications(active, true);
+    const { trial } = transition;
+    // The screens move on only after iOS has answered about notifications.
+    const notifications = await queued(() => replaceActiveNotifications({ trial, food: command.food }, true));
     return { ...transition, notifications };
-  });
+  };
 
-  const react = (command: {
+  const react = async (command: {
     foodId: string;
     symptoms: string[];
     severity: 'mild' | 'moderate' | 'severe';
     occurredAt: Date;
     note: string | null;
-  }) => serialized(async () => {
+  }) => {
     const at = now();
     let transition:
       | { ok: true; reaction: LifecycleReaction; closedActive: boolean }
@@ -192,12 +196,11 @@ export function createTrialLifecycle({ persistence, notifier, now, newId }: {
     } catch {
       transition = { ok: false, reason: 'persistence_failed' };
     }
-    if (!transition.ok) return transition;
-    const notifications = transition.closedActive ? await clearNotifications() : 'ready';
-    return { ...transition, notifications };
-  });
+    if (transition.ok && transition.closedActive) void queued(clearNotifications);
+    return transition;
+  };
 
-  const confirmSafe = (command: { trialId: string }) => serialized(async () => {
+  const confirmSafe = async (command: { trialId: string }) => {
     const at = now();
     let transition:
       | { ok: true; status: 'recorded' | 'existing' }
@@ -217,12 +220,11 @@ export function createTrialLifecycle({ persistence, notifier, now, newId }: {
     } catch {
       transition = { ok: false, reason: 'persistence_failed' };
     }
-    if (!transition.ok || transition.status === 'existing') return transition;
-    const notifications = await clearNotifications();
-    return { ...transition, notifications };
-  });
+    if (transition.ok && transition.status === 'recorded') void queued(clearNotifications);
+    return transition;
+  };
 
-  const cancel = (command: { trialId: string }) => serialized(async () => {
+  const cancel = async (command: { trialId: string }) => {
     const at = now();
     let transition:
       | { ok: true; status: 'recorded' | 'existing' }
@@ -238,25 +240,19 @@ export function createTrialLifecycle({ persistence, notifier, now, newId }: {
     } catch {
       transition = { ok: false, reason: 'persistence_failed' };
     }
-    if (!transition.ok || transition.status === 'existing') return transition;
-    const notifications = await clearNotifications();
-    return { ...transition, notifications };
-  });
+    if (transition.ok && transition.status === 'recorded') void queued(clearNotifications);
+    return transition;
+  };
 
-  const reconcile = () => serialized(async () => {
-    const at = now();
-    let active: ActiveNotificationSchedule | undefined;
+  const reconcile = () => queued(async () => {
+    let active: Omit<ActiveNotificationSchedule, 'planned'> | undefined;
     try {
       active = persistence.transaction((transaction) => {
         const current = transaction.activeTrial();
         if (!current) return undefined;
         const currentFood = transaction.foodById(current.foodId);
         if (!currentFood) throw new Error('active Trial has no Food');
-        return {
-          trial: current,
-          food: currentFood,
-          planned: computeTrialNotifications(current.startedAt, current.windowDays, at),
-        };
+        return { trial: current, food: currentFood };
       });
     } catch {
       return { ok: false, reason: 'persistence_failed' } as const;

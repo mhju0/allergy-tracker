@@ -160,9 +160,10 @@ is shown as a recollection, not as an observation made at the time.
 
 ### Rule 2 — one active trial at a time
 Only one non-elapsed active trial may exist across all foods (isolating the
-variable is the medical point of a food trial). Enforced by the serialized,
-transactional Trial lifecycle command — not a DB constraint. Retesting a safe
-or reacted food is always allowed and just creates a new trial.
+variable is the medical point of a food trial). Enforced by the Trial lifecycle
+command, which checks and writes in one synchronous transaction — not a DB
+constraint. Retesting a safe or reacted food is always allowed and just creates
+a new trial.
 
 ## 5. Reminders
 
@@ -177,9 +178,10 @@ or reacted food is always allowed and just creates a new trial.
   — the 안전으로 표시 button does not exist until the window has elapsed. If it
   goes unanswered it repeats twice more (+1 day, +3 days) in a warmer register,
   then stops. Nothing nags past that.
-- Logging an outcome (or cancelling the Trial) rebuilds the lifecycle-owned
-  notification set from persisted state. Foreground reconciliation repairs a
-  delivery failure or app termination that happened after the DB commit.
+- Logging an outcome (or cancelling the Trial) is saved first, and the
+  lifecycle-owned notifications are then cleared without holding up the screen
+  (D-63). Foreground reconciliation repairs a delivery failure or app
+  termination that happened after the DB commit.
 - Notification permission is requested at **first trial start** (in context),
   never at app launch. Denied permission degrades gracefully: the app works
   identically, just without nudges.
@@ -221,7 +223,7 @@ Shipped as a JSON asset, inserted on first launch:
   confirmation edge, cancelled-trial skipping, window boundary at exactly
   `startedAt + windowDays`.
 - Unit tests on notification schedule computation and reconciliation, Trial
-  lifecycle serialization/transactions, Observation semantics, catalogue
+  lifecycle transactions and reminder order, Observation semantics, catalogue
   projection, and focus/foreground time refresh.
 - No E2E suite in v1. Manual smoke on the iOS simulator before tagging.
 
