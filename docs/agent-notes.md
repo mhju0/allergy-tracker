@@ -22,7 +22,9 @@ Detail moved out of `AGENTS.md` verbatim.
 - Only one Trial may be active. Elapsed time alone does not end it. Starting
   the next Trial auto-closes an elapsed Trial as safe only when at least one
   eligible day has an Observation, otherwise cancelled. Cancelled Trials are
-  skipped when deriving status, preserving any earlier status. Explicit safe
+  skipped when deriving status, preserving any earlier status. A reaction on a
+  food whose Trials were all cancelled marks the latest of them as reacted
+  (D-62). Explicit safe
   confirmation requires an elapsed window. The UI defaults to three days; honor persisted
   `windowDays` when interpreting records.
 

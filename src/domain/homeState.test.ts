@@ -240,9 +240,9 @@ describe('describeHome', () => {
     const v = describeHome([food('두부', [mk({
       startedAt,
       observations: [
-        { id: 'c1', trialId: 'x', occurredAt: D('2026-07-21T02:00:00Z') },
-        { id: 'c2', trialId: 'x', occurredAt: D('2026-07-21T09:00:00Z') },
-        { id: 'c3', trialId: 'x', occurredAt: D('2026-07-22T09:00:00Z') },
+        { id: 'c1', trialId: 'x', occurredAt: D('2026-07-21T02:00:00') },
+        { id: 'c2', trialId: 'x', occurredAt: D('2026-07-21T09:00:00') },
+        { id: 'c3', trialId: 'x', occurredAt: D('2026-07-22T09:00:00') },
       ],
     })])], NOW, t);
     expect(v.subline).toContain('observed=2');

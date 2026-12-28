@@ -378,6 +378,16 @@ All four came out of a grilling session and are recorded in `.superpowers/sdd/pr
 
 ---
 
+### D-62 · A late reaction goes to the last cancelled Trial when there is no other — `ACTIVE`
+- **2026-12-26, under the owner's request** to fix late reactions that could not be recorded. A food whose only Trials were cancelled shows 안 먹어 봄. Its page had no reaction button, and the lifecycle answered `no_trial`, so the form and its 119 card were out of reach. The owner approved this rule on 2026-12-28.
+- `reactionTrial` in `src/domain/status.ts` picks the Trial: the latest non-cancelled one, as before, or the latest cancelled one when every Trial was cancelled. The food page shows the button exactly when it finds one. A food that was never tried still has neither.
+- The cancelled Trial becomes `reacted`, so the food shows 반응 on every screen and in the report, and restarting it asks first. Its history then has no 취소됨 row for that Trial.
+- The Trial keeps its `endedAt`. Moving it to the time of logging would tint calendar days that nobody watched. A running Trial of another food and its reminders are untouched.
+- Home orders such a food by the later of that end and its symptom (D-58). A reaction logged for an earlier day can therefore stay behind a food that finished later, and only the 반응 count on Home shows it.
+- `latestTrial` and `deriveStatus` are unchanged: a cancelled Trial alone still says nothing about a food.
+
+---
+
 ## Part III — standing prohibitions
 
 Not dated decisions so much as fences. Sources: `docs/design-spec.md` §11, `design-audit/plan.md` §3, and grilled owner decisions.

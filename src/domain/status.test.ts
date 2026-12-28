@@ -1,6 +1,6 @@
 import {
   autoclosedBy, deriveStatus, decideStartTrial, isWindowElapsed,
-  latestTrial, pendingAutoclose, windowEnd, TrialLike,
+  latestTrial, pendingAutoclose, reactionTrial, windowEnd, TrialLike,
 } from './status';
 import { MS_PER_DAY } from '../observation';
 
@@ -65,6 +65,22 @@ describe('latestTrial', () => {
     const a = mk({ startedAt: D('2026-07-01T00:00:00Z'), outcome: 'safe' });
     const b = mk({ startedAt: D('2026-07-05T00:00:00Z'), outcome: 'cancelled' });
     expect(latestTrial([a, b])?.id).toBe(a.id);
+  });
+});
+
+describe('reactionTrial', () => {
+  const older = mk({ startedAt: D('2026-07-01T00:00:00Z'), outcome: 'cancelled' });
+  const newer = mk({ startedAt: D('2026-07-05T00:00:00Z'), outcome: 'cancelled' });
+  test('only cancelled trials → the most recent one, whatever the row order', () => {
+    expect(reactionTrial([older, newer])).toBe(newer);
+    expect(reactionTrial([newer, older])).toBe(newer);
+  });
+  test('a trial that was not cancelled wins over a later cancelled one', () => {
+    const safe = mk({ startedAt: D('2026-06-20T00:00:00Z'), outcome: 'safe' });
+    expect(reactionTrial([older, safe, newer])).toBe(safe);
+  });
+  test('no trials → none', () => {
+    expect(reactionTrial([])).toBeUndefined();
   });
 });
 

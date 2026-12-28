@@ -131,7 +131,9 @@ deriveStatus(trials, reactions, now) →
 - Logging a reaction sets its trial's outcome to `reacted` and ends the trial
   immediately. Logging a reaction on a food whose latest trial is already
   closed (e.g. a delayed reaction after it was marked safe) attaches to that
-  latest trial and flips its outcome to `reacted`.
+  latest trial and flips its outcome to `reacted`. If every trial of the food
+  was cancelled, the reaction attaches to the latest of them and flips it too;
+  that trial keeps its end (D-62).
 - **Implicit confirmation:** starting a new trial while the previous trial's
   window has fully elapsed with zero reactions auto-closes that previous
   trial. (Moving on to the next food *is* the confirmation.) It closes as
