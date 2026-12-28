@@ -393,9 +393,10 @@ All four came out of a grilling session and are recorded in `.superpowers/sdd/pr
 - `start` still returns only after iOS has answered, so the first permission question appears over the page the parent tapped. The page already shows the new Trial by then. A parent who has opened another screen, such as the reaction form, stays there instead of being taken to 오늘 (`src/data/useStartTrialFlow.ts`).
 - Reminders are planned after iOS has answered. It refuses a time that has passed, and the reminders after it would be missing too.
 - The form can still be tapped while it closes, and a second tap there stored the reaction twice. That was possible before; a save that no longer waits makes it easier. So the form takes no second tap after a save (`app/log-reaction.tsx`).
-- A page also changes at once, so the second half of a double tap can land on the button that took the tapped one's place: a check-in where the start was, a new Trial where 안전으로 표시 was. Both were possible before, whenever iOS answered quickly. Those two buttons now do nothing for one to two seconds after the change (`src/ui/secondTap.ts`).
+- 안전으로 표시 also takes effect at once, and 다시 관찰 takes its place on the food's page. The second half of a double tap started a new Trial there. That was possible before, whenever iOS answered quickly. So a start does nothing for one to two seconds after the food's last Trial has ended (`src/data/useStartTrialFlow.ts`).
 - **Limit:** until iOS answers, the old reminders stay scheduled. A tap on one for a closed Trial is ignored, and the next launch clears them if the app was closed first.
 - **Limit:** if the app is closed before iOS has answered the very first start, that Trial is stored but runs without reminders: nothing asks for the permission again until the next start or 설정. That was so before this change too. What is new is that a start no longer waits behind earlier reminder work.
+- **Limit:** while a start waits for iOS, one more start from the same page is ignored without a message, even if the parent has stopped the first Trial meanwhile.
 - **Left to the owner:** whether `start` should also return before the permission question. It would change what the parent sees.
 
 ---

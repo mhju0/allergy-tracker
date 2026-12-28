@@ -6,7 +6,6 @@ import { isEligibleObservationDay, isSameLocalDay } from '../observation';
 import { recordObservation } from '../observation/sqlite';
 import { Icon } from './Icon';
 import { press } from './pressable';
-import { isSecondTap } from './secondTap';
 import { colors, layout, radii, spacing, typeStyles } from './tokens';
 import { Text } from './Text';
 import { showAlert } from './alert';
@@ -51,7 +50,7 @@ export function CheckinPill(
   }
 
   const onPress = async () => {
-    if (checkingIn.current || isSecondTap(trial.startedAt)) return;
+    if (checkingIn.current) return;
     checkingIn.current = true;
     try {
       const result = await recordObservation({ foodId });
