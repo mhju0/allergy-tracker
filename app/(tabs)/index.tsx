@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useBaby, useFoodsWithStatus } from '../../src/data/queries';
+import { useBaby, useFoodsWithStatus, type FoodWithStatus } from '../../src/data/queries';
 import { updateBabySettings } from '../../src/data/mutations';
 import { foodLabel } from '../../src/i18n';
 import { autoclosedBy, type FoodStatus } from '../../src/domain/status';
@@ -24,9 +24,12 @@ import { showAlert } from '../../src/ui/alert';
 
 export default function Home() {
   const baby = useBaby();
+  // Read together with the baby row. Read inside Dashboard, the foods arrive a
+  // frame later, and that frame says "no records yet" over a running Trial.
+  const foods = useFoodsWithStatus();
   if (!baby) return null;
   if (!baby.welcomedAt) return <WelcomeCard windowDays={baby.defaultWindowDays} />;
-  return <Dashboard babyName={baby.name} />;
+  return <Dashboard babyName={baby.name} foods={foods} />;
 }
 
 function WelcomeCard({ windowDays }: { windowDays: number }) {
@@ -72,11 +75,10 @@ function WelcomeCard({ windowDays }: { windowDays: number }) {
   );
 }
 
-function Dashboard({ babyName }: { babyName: string | null }) {
+function Dashboard({ babyName, foods }: { babyName: string | null; foods: FoodWithStatus[] }) {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const foods = useFoodsWithStatus();
   const timedTrial = foods.find((food) => food.status === 'testing')?.latest;
   const now = useFreshNow(timedTrial);
   const { state, subline } = describeHome(foods, now, t);
