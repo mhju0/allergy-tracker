@@ -81,9 +81,15 @@ export default function RootLayout() {
   }, [response, seeded]);
 
   const initError = error ?? seedError;
+  // expo-router hides the launch picture through Expo's shared native queue. The
+  // permission read that a running Trial asks for at launch holds that queue
+  // until iOS answers (expo/expo#52216). hide() does not use the queue. The one
+  // frame of waiting lets Today be drawn before the picture goes.
   useEffect(() => {
-    if (initError) void SplashScreen.hideAsync();
-  }, [initError]);
+    if (!seeded && !initError) return;
+    const frame = requestAnimationFrame(() => SplashScreen.hide());
+    return () => cancelAnimationFrame(frame);
+  }, [initError, seeded]);
 
   if (initError) {
     return (
